@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket resolution flow in detail: UTP, ARIA layer, ARIA for SAP, resolution, connecting layer, SAP</title>
+<style>
+:root{--bg:#F6F7F9;--card:#fff;--line:#D9DDE3;--text:#1F2937;--muted:#5B6472}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:16px 24px 2px}
+h1{margin:0;font-size:20px}
+.sub{color:var(--muted);margin-top:2px;max-width:1100px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:8px 24px 4px}
+.group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+button{font:inherit;cursor:pointer}
+.seg button{border:1px solid var(--line);background:#fff;color:var(--text);padding:4px 10px;border-radius:999px;font-size:13px}
+.seg button:hover{border-color:#9aa5b4}
+.seg button.on{background:#185FA5;border-color:#185FA5;color:#fff}
+.ctl button{border:1px solid var(--line);background:#fff;padding:5px 11px;border-radius:8px;min-width:36px}
+.ctl button:hover{border-color:#9aa5b4}
+.ctl button.main{background:#185FA5;border-color:#185FA5;color:#fff;min-width:80px}
+select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff}
+label.chk{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;padding:2px 24px 8px}
+.fact{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12.5px}
+.fact b{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 24px 8px}
+.route .rc{border:1.5px solid;border-radius:8px;padding:3px 10px;font-size:12.5px;font-weight:600;background:#fff;opacity:.55;transition:all .25s}
+.route .rc.on{opacity:1;box-shadow:0 0 0 3px rgba(24,95,165,.18)}
+.route .ar{color:#98a2b3}
+.stage{margin:0 24px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;height:clamp(440px,66vh,760px);position:relative}
+svg#svg{display:block}
+.hud{position:absolute;right:12px;top:10px;display:flex;gap:8px;z-index:3;pointer-events:none}
+.hud span{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.strip{display:flex;flex-wrap:wrap;gap:5px;padding:12px 24px 2px;align-items:center}
+.strip .ph{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 4px 0 10px}
+.strip .dot{width:28px;height:28px;border-radius:50%;border:2px solid;background:#fff;font-weight:600;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0}
+.strip .dot.done{color:#fff}
+.strip .dot.cur{box-shadow:0 0 0 4px rgba(24,95,165,.22);transform:scale(1.12)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;padding:8px 24px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card h2{margin:6px 0 6px;font-size:18px}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;color:#fff}
+.ph2{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:#F1F3F6;border:1px solid var(--line);margin-left:4px}
+.comp{margin:8px 0 0;padding:0;list-style:none}
+.comp li{font-size:12.5px;padding:6px 0;border-top:1px dashed var(--line)}
+.leg{margin-bottom:10px}
+.leg .path{font-weight:600}
+.chip{display:inline-block;background:#F1F3F6;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12px;margin:2px 4px 0 0}
+.fields{margin:4px 0 0 0;padding-left:18px;font-size:13px}
+.sv{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;font-size:13.5px}
+.sv i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
+.none{color:var(--muted);font-style:italic}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:2px 24px 6px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid}
+.foot{padding:4px 24px 22px;color:var(--muted);font-size:12px;max-width:1200px}
+.node{transition:opacity .35s}
+.node.dim{opacity:.28}
+.node .ring{opacity:0;fill:none;stroke-width:3}
+.node.on .ring{opacity:1;animation:pulse 1.1s ease-in-out infinite}
+.node.on .box{filter:drop-shadow(0 3px 7px rgba(0,0,0,.22))}
+.store .ring{opacity:0;fill:none;stroke-width:3}
+.store.flash .ring{opacity:1;animation:pulse .9s ease-in-out infinite}
+.store.flash .box{filter:drop-shadow(0 3px 8px rgba(133,79,11,.4))}
+.store .tick{opacity:0;transition:opacity .3s}
+.store.flash .tick{opacity:1}
+.rtitle{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+@keyframes pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.25}}
+@media (prefers-reduced-motion:reduce){.node.on .ring,.store.flash .ring{animation:none}}
+#fsBar{display:none}
+#fsWrap.fs-on{position:fixed;inset:0;z-index:1000;background:#fff;display:flex;flex-direction:column}
+#fsWrap.fs-on #fsBar{max-height:45vh;overflow:auto;flex:none;display:block;padding:8px 14px;border-bottom:1px solid var(--line);background:#fff}
+#fsWrap.fs-on .stage{margin:0;height:auto;flex:1;border:0;border-radius:0}
+.fscap{font-size:13px;line-height:1.35;margin-bottom:6px;max-height:4.1em;overflow:auto}
+.fscap b{font-size:15px;margin-right:8px}
+.fsctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fsctl .rcs{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.route .rc,.rcs .rc{cursor:pointer}
+.rc.off{opacity:.25!important;cursor:default}
+.rcs .rc{border:1.5px solid;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600;background:#fff;opacity:.55}
+.rcs .rc.on{opacity:1;box-shadow:0 0 0 3px rgba(24,95,165,.18)}
+.strip .ph{cursor:pointer}
+.strip .ph:hover{color:#185FA5;text-decoration:underline}
+.grp{transition:all .25s}
+.grp.on{stroke-opacity:1;stroke-width:3;fill-opacity:.75}
+.apis{padding:4px 24px 8px}
+.apis h3{margin:6px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.apis .note{font-size:12.5px;color:var(--muted);margin:0 0 8px;max-width:1100px}
+.apigrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.apic{background:#fff;border:1.5px solid #D9DDE3;border-radius:12px;padding:12px 14px;transition:all .25s}
+.apic.on{border-color:#993C1D;box-shadow:0 0 0 4px rgba(153,60,29,.16);background:#FFF9F6}
+.apic h4{margin:0 0 4px;font-size:15px;color:#712B13}
+.apic .built{display:inline-block;font-size:11.5px;font-weight:600;background:#FAECE7;border:1px solid #993C1D;color:#712B13;border-radius:999px;padding:1px 9px;margin-bottom:6px}
+.apic dl{margin:0;font-size:12.8px}
+.apic dt{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-top:6px}
+.apic dd{margin:1px 0 0}
+#stagebox{position:relative;margin:0 24px}
+#stagebox .stage{margin:0}
+#fsWrap.fs-on #stagebox{margin:0;flex:1;min-height:0;display:flex;flex-direction:column}
+#leader{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none;overflow:hidden}
+#leader line{stroke-width:1.8;stroke-dasharray:4 3}
+#pop{position:absolute;left:12px;top:12px;z-index:5;display:none;flex-direction:column;background:rgba(255,255,255,.97);border:1px solid #C9CFD8;border-top:4px solid #185FA5;border-radius:12px;box-shadow:0 10px 30px rgba(16,24,40,.18);transition:left .45s ease,top .45s ease;font-size:14px}
+#pop .ph-row{display:flex;align-items:center;gap:6px;padding:9px 12px 0;flex-wrap:wrap}
+#pop .ph-row .n{font-size:12px;color:var(--muted)}
+#pop .x{margin-left:auto;border:0;background:transparent;font-size:18px;line-height:1;color:var(--muted);padding:0 2px}
+#pop h4{margin:5px 12px 4px;font-size:1.15em;line-height:1.25}
+#pop .body{padding:0 12px;overflow:auto;min-height:0;line-height:1.45}
+#pop .body p{margin:0 0 6px}
+#pop .sec{font-size:.74em;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:8px 0 2px}
+#pop ul{margin:0;padding-left:17px;font-size:.93em}
+#pop .foot2{display:flex;gap:6px;justify-content:flex-end;padding:7px 12px 9px}
+#pop .foot2 button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:2px 10px;font-size:12.5px}
+#pop .foot2 button.main{background:#185FA5;border-color:#185FA5;color:#fff}
+.pcfg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}
+.pcfg label{display:inline-flex;gap:4px;align-items:center}
+#fsWrap.fs-on.popping #fsDesc{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ticket resolution flow in detail: UTP, ARIA layer, ARIA for SAP, resolution, connecting layer and SAP</h1>
+  <div class="sub">Pick a technology, ticket type and connection mode, then press Play. The view scrolls on its own to follow the data. Keys: Space pauses and continues, left and right arrows move one step, F opens full screen, P shows or hides the description popup. Click a layer name or a phase name to jump to its first step.</div>
+</header>
+
+<div class="bar">
+  <div class="group seg" id="techSeg"><span class="lbl">Technology</span></div>
+  <div class="group seg" id="typeSeg"><span class="lbl">Ticket type</span></div>
+</div>
+<div class="bar" style="padding-top:0">
+  <div class="group seg" id="exSeg"><span class="lbl">Error example</span></div>
+  <div class="group seg" id="modeSeg"><span class="lbl">Connection mode</span></div>
+  <div class="group ctl">
+    <button id="bPrev" title="Previous step (left arrow)">&#9664;</button>
+    <button id="bPlay" class="main" title="Play or pause (space)">Pause</button>
+    <button id="bNext" title="Next step (right arrow)">&#9654;</button>
+    <button id="bRestart">Restart</button>
+    <span class="lbl" style="margin-left:6px">Go to step</span><select id="goStep" style="max-width:260px"></select>
+    <span class="lbl" style="margin-left:6px">Speed</span>
+    <select id="speed"><option value="0.6" selected>0.6x</option><option value="1">1x</option><option value="1.5">1.5x</option><option value="2.2">2.2x</option></select>
+    <label class="chk"><input type="checkbox" id="follow" checked> Auto-scroll</label>
+    <button id="bOver">Overview</button>
+    <button id="bFs">Full screen</button>
+  </div>
+</div>
+<div class="bar" style="padding-top:0"><span class="lbl">Description popup</span><div class="pcfg" id="popCfg"></div></div>
+<div class="facts" id="facts"></div>
+<div class="route" id="route"></div>
+
+<div id="fsWrap">
+<div id="fsBar">
+  <div class="fscap"><b id="fsTitle"></b><span id="fsDesc"></span></div>
+  <div class="fsctl ctl">
+    <select id="fsScen" title="Ticket type"></select>
+    <select id="fsEx" title="Error example"></select>
+    <select id="fsMode" title="Connection mode"></select>
+    <button id="fsPrev" title="Previous step (left arrow)">&#9664;</button>
+    <button id="fsPlay" class="main" title="Pause or continue (space)">Pause</button>
+    <button id="fsNext" title="Next step (right arrow)">&#9654;</button>
+    <button id="fsRestart">Restart</button>
+    <select id="fsStep" style="max-width:300px"></select>
+    <select id="fsSpeed"><option value="0.6" selected>0.6x</option><option value="1">1x</option><option value="1.5">1.5x</option><option value="2.2">2.2x</option></select>
+    <span class="rcs" id="fsRoute"></span>
+    <span class="pcfg" id="fsPopCfg"></span>
+    <button id="fsExit">Show full page and SAP API details (Esc)</button>
+  </div>
+</div>
+<div id="stagebox">
+<div class="hud"><span id="hudStep"></span><span id="hudPhase"></span></div>
+<div class="stage" id="stage">
+<svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Detailed animated ticket resolution flow">
+<defs>
+  <marker id="m-plat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#185FA5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="m-aria" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="m-conn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0F6E56" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="m-sap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#993C1D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="m-per" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#3B6D11" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="m-grey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#B4B9C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+
+  <symbol id="i-person" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.9 3.1-6 7-6s7 2.1 7 6"/></g></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></g></symbol>
+  <symbol id="i-case" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></g></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></g></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.4"/></g></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="12" cy="18" r="2.6"/><path d="M8 7.6l3 8M16 7.6l-3 8M8.6 6h6.8"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-scales" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></g></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></g></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/></g></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></g></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></g></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></g></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01" stroke-width="2.4"/></g></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4 4 0 0 1 17 18z"/></g></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7" ry="3"/><path d="M5 5.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6M5 11.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></g></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"/></g></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h.01M4 12h.01M4 17h.01M8 7h12M8 12h12M8 17h12" /></g></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13"/></g></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v6a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4M18 4v6a4 4 0 0 1-4 4"/><path d="M15 17l3 3 3-3"/></g></symbol>
+</defs>
+<g id="gZones"></g><g id="gTrail"></g><g id="gEdge"></g><g id="gNodes"></g><g id="gStores"></g><g id="gTitles"></g><g id="gPacket"></g><g id="gFlag"></g>
+</svg>
+</div>
+<svg id="leader" aria-hidden="true"><line></line><circle r="5"></circle></svg>
+<div id="pop" role="status" aria-live="polite"></div>
+</div>
+</div>
+
+<div class="legend">
+  <span><i style="border-color:#3B6D11;background:#EAF3DE"></i>People</span>
+  <span><i style="border-color:#185FA5;background:#E6F1FB"></i>Universal platform</span>
+  <span><i style="border-color:#534AB7;background:#EEEDFE"></i>ARIA</span>
+  <span><i style="border-color:#0F6E56;background:#E1F5EE"></i>Connecting layer</span>
+  <span><i style="border-color:#993C1D;background:#FAECE7"></i>SAP side</span>
+  <span><i style="border-color:#854F0B;background:#FAEEDA"></i>Storage (glows when saved)</span>
+  <span><i style="border-color:#888780;background:#F1EFE8;border-style:dashed"></i>Fallback, person acting, or future</span>
+  <span>Moving dot = data in transit. Grey lines = steps already done.</span>
+</div>
+
+<div class="strip" id="strip"></div>
+<div class="cards">
+  <div class="card" id="cWhat"></div>
+  <div class="card" id="cFlow"></div>
+  <div class="card" id="cSave"></div>
+</div>
+<div class="apis" id="apis">
+  <h3>SAP side: the four custom APIs and when each one is used</h3>
+  <p class="note">These are the information layers the platform needs from SAP. The highlighted card is the one used in the current step. Which source belongs to which API is a proposal to confirm with the SAP team and in the sandbox tests.</p>
+  <div class="apigrid" id="apigrid"></div>
+  <p class="note" style="margin-top:8px" id="apinote"></p>
+</div>
+<div class="foot">Draft for discussion, built from the design documents only (Stage 6 capability map and interfaces, Stage 7 doors and evidence map, Stage 8 AI and agentic architecture, and the Sprint 1 to 4 functional and technical specifications), not from any code. The platform component names follow Stage 6. The ARIA layer groups Ticket Intelligence (TIN-01, TIN-02) and technology selection (ORC-02) as requested. The rule feedback loop (TEC-07) is proposed for MVP 2. SAP API names, how the collector learns what to read, and the Evidence needs mapping are proposals to confirm with the SAP team and in the sandbox. Salesforce is illustrative only. At the project owner&rsquo;s direction this view sends the evidence request and the collected evidence directly between ARIA for SAP and the connecting layer; the Stage 6 and 7 interfaces route both through the Orchestrator, with a Governance check before collection. Nothing here has been run against a SAP system.</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in (a||{}))e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+const W=3030,H=1290;
+
+/* ---------- visual kinds ---------- */
+const KIND={
+ person:{f:'#EAF3DE',s:'#3B6D11',t:'#27500A',m:'m-per'},
+ plat:{f:'#E6F1FB',s:'#185FA5',t:'#0C447C',m:'m-plat'},
+ aria:{f:'#EEEDFE',s:'#534AB7',t:'#3C3489',m:'m-aria'},
+ aria2:{f:'#E4E1FB',s:'#534AB7',t:'#3C3489',m:'m-aria'},
+ conn:{f:'#E1F5EE',s:'#0F6E56',t:'#085041',m:'m-conn'},
+ sap:{f:'#FAECE7',s:'#993C1D',t:'#712B13',m:'m-sap'},
+ store:{f:'#FAEEDA',s:'#854F0B',t:'#633806'},
+ future:{f:'#F1EFE8',s:'#888780',t:'#444441',m:'m-grey'}
+};
+
+/* ---------- regions ---------- */
+const REG=[
+ {id:'P',x:20,y:60,w:200,h:640,t:'People',s:'who raise and resolve',k:'person'},
+ {id:'U',x:240,y:60,w:450,h:1000,t:'Universal Ticketing Platform (UTP)',s:'intake, case, orchestration, governance, review',k:'plat'},
+ {id:'K',x:710,y:60,w:450,h:560,t:'ARIA layer: technology classification',s:'one gateway, two classification layers, a router',k:'aria'},
+ {id:'A',x:1180,y:60,w:670,h:560,t:'ARIA for SAP: technology intelligence',s:'plans evidence, parses it, builds facts',k:'aria'},
+ {id:'Res',x:1180,y:640,w:670,h:605,t:'Resolution mechanisms in ARIA',s:'what resolves the ticket, chosen by ticket type',k:'aria2'},
+ {id:'C',x:1870,y:60,w:450,h:790,t:'Connecting layer',s:'Connector / Adapter Framework: the only way to the system',k:'conn'},
+ {id:'S',x:2340,y:60,w:670,h:790,t:'SAP side (customer system)',s:'four custom APIs built by the SAP team, read-only',k:'sap'}
+];
+const GROUPS=[
+ {id:'gE',x:2565,y:100,w:230,h:358,t:'Error and Log API',s:'Custom ABAP',kids:['s_slg','s_st22','s_gw','s_sys']},
+ {id:'gA',x:2565,y:470,w:230,h:112,t:'Authorization Analyzer API',s:'Custom ABAP',kids:['s_su53']},
+ {id:'gC',x:2565,y:594,w:230,h:112,t:'Configuration Analyzer API',s:'Custom ABAP',kids:['s_cfg']},
+ {id:'gI',x:2565,y:718,w:230,h:112,t:'System Information API',s:'Custom ABAP + REST/OData',kids:['s_sysinfo']}
+];
+const APIN={gE:'Error and Log API',gA:'Authorization Analyzer API',gC:'Configuration Analyzer API',gI:'System Information API'};
+const REGNAME={P:'People',U:'UTP',K:'ARIA layer',A:'ARIA for SAP',Res:'Resolution',C:'Connecting layer',S:'SAP side'};
+
+/* ---------- nodes ---------- */
+const N={};
+function node(id,reg,x,y,kind,icon,t,s,role,o){N[id]=Object.assign({id,reg,x,y,w:190,h:88,kind,icon,t,s,role},o||{});const n=N[id];n.cx=n.x+n.w/2;n.cy=n.y+n.h/2;}
+const P170={w:170};
+node('customer','P',35,110,'person','i-person',['Customer /','requester'],'Portal, e-mail, API. Jira later','The company that runs the system and raises tickets.',P170);
+node('consultant','P',35,570,'person','i-person',['Consultant /','resolver'],'Reviews, decides, changes the system','Reviews the proposal, makes any change in the system and sets the confirmed root cause.',P170);
+node('intake','U',260,110,'plat','i-mail',['Experience','& Intake'],'Validate, de-duplicate, keep files','UTP: receives tickets from portal, e-mail and API.');
+node('core','U',480,110,'plat','i-case',['Universal','Support Core'],'Case, state, SLA clock, audit','UTP: the case record, lifecycle states, SLA clock and audit trail.');
+node('gov','U',260,225,'plat','i-shield',['Governance'],'Is this step allowed? Approvals, audit','UTP: answers is this step allowed, always before a step runs; collects audit events.');
+node('orch','U',480,225,'plat','i-flow',['AI Support','Orchestrator'],'Plans the steps; calls each engine','UTP: plans the case steps and calls each engine in turn.');
+node('rex','U',480,340,'plat','i-clip',['Resolution &','Execution'],'Prepares recommendation; execution off in MVP 1','UTP: prepares the recommendation. Executing an approved change comes later and is disabled in MVP 1.');
+node('fulfil','U',260,455,'plat','i-list',['Fulfilment','and tasks'],'Task list, steps ticked, SLA','UTP: holds the task list for requests, checklists and assessments, and the SLA.');
+node('review','U',480,570,'plat','i-eye',['Review','workspace'],'Evidence, cause, fix steps, decision','UTP: the screen where the consultant sees evidence and proposal and decides.');
+node('govern','U',260,685,'plat','i-scales',['Rule release','approval'],'Named expert; author cannot approve','UTP Governance: rule release is a governed action. A named expert approves and the author cannot approve their own release (DEC-211, FR-41-13).');
+node('gateway','K',730,225,'aria','i-plug',['ARIA gateway'],'Single entry and exit for all ARIA plug-ins','ARIA layer: the one door between UTP and the technology plug-ins; hides internals and writes audit events.');
+node('router','K',950,225,'aria','i-merge',['Technology','router'],'Picks the plug-in: SAP, Salesforce','ARIA layer: looks up registered plug-ins and picks one; unknown goes to triage.');
+node('matcher','K',730,340,'aria','i-funnel',['Layer 1:','taxonomy matcher'],'Source map + signal patterns (T0)','ARIA layer: deterministic. The source gives a technology hint; patterns pick out codes and IDs and map them to the customer taxonomy values.');
+node('fusion','K',950,340,'aria','i-gauge',['Fusion and','decision'],'Agree and above threshold? Else a person','ARIA layer: compares Layer 1 and Layer 2. Below the confidence threshold (held by Governance) a person or rule confirms.');
+node('llm','K',730,455,'aria','i-chat',['Layer 2:','text model (T2)'],'Masked text; values from the customer list only','ARIA layer: one bounded model call through the model gateway. It copies facts with their quote and suggests taxonomy values that exist in the customer list (AT-01, AT-02).');
+node('taxonomy','K',950,455,'aria','i-book',['Taxonomy and','label lists'],'Work types, technologies, domains, symptoms','ARIA layer: the fixed label lists both layers must use. Configuration.');
+node('a_sf','A',1200,110,'future','i-cloud',['ARIA for','Salesforce'],'Future plug-in, not designed','Future ARIA plug-in with its own rules and evidence registry.',{dashed:1});
+node('a_ctx','A',1200,225,'aria','i-list',['Case context','builder'],'Facts: error, message ID, user, system, time','ARIA for SAP: builds the facts from the structured record.');
+node('a_cand','A',1420,225,'aria','i-rules',['Candidate rule','selector'],'Released rules that fit the symptom','ARIA for SAP: finds released rules whose sources and signature fit. Draft rules are never used.');
+node('a_plan','A',1640,225,'aria','i-search',['Evidence','planner'],'Which evidence the rules need (T0)','ARIA for SAP: merges what the candidate rules and the catalogue scenario need and removes duplicates. Deterministic, not chosen by a model.');
+node('a_reg','A',1640,340,'aria','i-book',['Evidence needs','(extension)'],'Registered with the extension: evidence it needs','ARIA for SAP: the extension is registered with the evidence it needs and what it returns (TEC-01). The catalogue names the evidence source per scenario. Configuration, not generated by a model.');
+node('a_parse','A',1640,455,'aria','i-doc',['Evidence','parser (T3)'],'Structured parts; free text with line references','ARIA for SAP: turns dumps and logs into structured evidence items with line references (TEC-03, AT-06).');
+node('a_mask','A',1420,455,'aria','i-shield',['Mask check','and hash'],'Second masking check; content hash','ARIA for SAP: second masking check, then a content hash for integrity.');
+node('a_facts','A',1200,455,'aria','i-list',['Facts','builder'],'Evidence as {source, fields} for the engine','ARIA for SAP: builds the evidence record the engine reads.');
+node('r_sel','Res',1200,690,'aria2','i-merge',['Mechanism','selector'],'Chooses by work type and evidence','ARIA: picks the resolution mechanism for this ticket type.');
+node('r_rule','Res',1420,690,'aria2','i-rules',['Rule engine (T0)'],'Released rules only; no model outvotes it','ARIA: deterministic rule matching over released rule versions (AT-05). A model never overrides a rule match (G-11).');
+node('r_rank','Res',1640,690,'aria2','i-gauge',['Matches and','trace'],'Every match: rule ID, version, rule-set ID','ARIA: returns every matching rule with rule ID, version, rule-set ID and a condition-by-condition trace (DEC-204, FR-32-12).');
+node('r_expl','Res',1640,805,'aria2','i-chat',['Explanation','drafter (T3)'],'Model writes; code checks each citation','ARIA: a model drafts the explanation from the rule match and evidence. Code checks every claim cites an evidence ID. Labelled AI Inference (AT-07).');
+node('r_chk','Res',1420,805,'aria2','i-list',['Consultant steps','drafter (T2)'],'From the catalogue scenario; each step cites a line','ARIA: drafts ordered steps from the matched catalogue scenario text, each citing a catalogue line (AT-08). A person edits and approves.');
+node('r_ass','Res',1420,920,'aria2','i-funnel',['Assessment','classifier'],'Clean Core level A to D (proposed)','ARIA: proposes a Clean Core level A to D, an approach and a timeline bucket.');
+node('r_sim','Res',1420,1035,'aria2','i-search',['Similar cases'],'Validated past resolutions (optional)','ARIA: asks Knowledge Intelligence for validated similar cases, kept separate per customer.');
+node('r_comp','Res',1640,920,'aria2','i-doc',['Result composer'],'Four states; confidence threshold','ARIA: builds the four-state result and applies the confidence threshold.');
+node('r_learn','Res',1200,1035,'aria2','i-scales',['Rule drafter','(proposed)'],'Correction as a new draft version','ARIA (proposed): a correction or new rule is a proposal that becomes a new draft version linked to the finding. The rule feedback loop TEC-07 is proposed for MVP 2.');
+node('c_sf','C',1890,110,'future','i-plug',['Salesforce','connector'],'Future','Future connector for Salesforce.',{dashed:1});
+node('c_in','C',1890,225,'conn','i-shield',['Request intake'],'Collect this evidence: type, system, scope, read-only','Connecting layer: receives the evidence request from ARIA for SAP and checks its shape.');
+node('c_allow','C',1890,340,'conn','i-list',['Allow-list'],'Default deny: named calls only','Connecting layer: only named calls and named evidence types. No generic table reads. Never direct database access.');
+node('c_lim','C',2110,225,'conn','i-gauge',['Limits and','minimisation'],'Row caps, time window, needed fields only','Connecting layer: row caps, time window and only the fields the rule needs.');
+node('c_mode','C',2110,340,'conn','i-merge',['Mode router'],'A upload, B collector, C Cloud ALM, D direct, E BTP','Connecting layer: picks how evidence is obtained for this customer.');
+node('c_vault','C',2110,455,'conn','i-key',['Credential','vault'],'Read-only technical user; never in logs','Connecting layer: stores and rotates the read-only technical user secret.');
+node('c_resp','C',1890,570,'conn','i-doc',['Response','handler'],'Status, size cap, masked flag, schema check','Connecting layer: checks status, size cap, masked flag and schema before passing evidence on.');
+node('c_audit','C',1890,685,'conn','i-scales',['Audit writer','+ kill switch'],'Every call logged; stop at once','Connecting layer: writes who, what, when and result for every call. The kill switch stops a connector at once.');
+node('c_up','C',2110,685,'conn','i-upload',['Upload','(mode A)'],'Requester attaches the file; masked','Mode A: the requester or consultant attaches the file; it is masked before storing.',{dashed:1});
+node('s_sforg','S',2360,110,'future','i-cloud',['Salesforce org','(future)'],'Logs and APIs, to be decided','Illustrative only.',{dashed:1});
+node('s_alm','S',2360,225,'sap','i-cloud',['Cloud ALM','(mode C)'],'For customers who run it; read via its APIs','Mode C: the platform reads monitoring data through Cloud ALM APIs, only for customers who run it.',{dashed:1});
+node('s_api','S',2360,340,'sap','i-plug',['SAP read-only','API entry'],'Mode D: user, authorization, routing','SAP team, custom ABAP: authenticates the read-only technical user, checks the minimum authorizations and routes the call to one of the four APIs.');
+node('s_col','S',2360,570,'sap','i-plug',['ARIA SAP-side','collector (mode B)'],'Reads allow-listed evidence, pushes out over HTTPS','Mode B: a small component inside the customer SAP system; reads allow-listed evidence, masks it and sends it out over HTTPS.');
+node('s_slg','S',2580,130,'sap','i-doc',['SLG1 app log'],'Message ID, number, text','Error and Log API reads the SLG1 application log entries for the failed transaction or job.',{h:72});
+node('s_st22','S',2580,212,'sap','i-doc',['ST22 dumps'],'Dump type, program, text','Error and Log API reads short dumps (the exact route is to verify in the sandbox, test V-01).',{h:72});
+node('s_gw','S',2580,294,'sap','i-doc',['Gateway logs'],'IWFND, IWBEP: HTTP, error','Error and Log API reads the gateway error logs for OData and Fiori calls (test V-04).',{h:72});
+node('s_sys','S',2580,376,'sap','i-doc',['SM21 SM37 AIF'],'System log, jobs, interfaces','Error and Log API reads the system log, background job status and log, and interface (AIF) errors (test V-05).',{h:72});
+node('s_su53','S',2580,500,'sap','i-doc',['SU53 + roles'],'Last failed check, role data','Authorization Analyzer API reads the last failed authorization check and role data for a named user. SU53 holds only the last failure, so it is read soon after (test V-03).',{h:72});
+node('s_cfg','S',2580,624,'sap','i-doc',['Config reads'],'Settings, master data (read)','Configuration Analyzer API reads configuration settings and master data, read-only and by named reads only. Used as an optional second read.',{h:72});
+node('s_sysinfo','S',2580,748,'sap','i-doc',['System info'],'ID, client, release, add-ons','System Information API returns system ID, client, release and installed components, so the case is analysed against the right system.',{h:72});
+node('s_sap','S',2825,570,'sap','i-server',['SAP system','(customer)'],'Changes are made by a person only','The customer SAP system. Only a person changes it, outside the platform.',{w:170});
+
+const STORES={
+ rules:{x:260,y:850,t:'Rule store',s:'Versioned, immutable rules; candidates',reg:'U'},
+ case:{x:480,y:850,t:'Case DB',s:'Cases, state, SLA, four states',reg:'U'},
+ evid:{x:260,y:950,t:'Evidence store',s:'Observed evidence + hash',reg:'U'},
+ audit:{x:480,y:950,t:'Audit log',s:'Every action and call',reg:'U'}
+};
+const SW=190,SH=76;
+
+/* ---------- drawing ---------- */
+function wrap(s,max){const w=s.split(' '),o=[];let c='';for(const x of w){if((c+' '+x).trim().length>max&&c){o.push(c);c=x}else c=(c+' '+x).trim()}if(c)o.push(c);return o;}
+function drawZones(){
+ const g=$('#gZones'),gt=$('#gTitles');
+ for(const r of REG){
+  const K=KIND[r.k];
+  el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:14,fill:K.f,'fill-opacity':r.k==='aria2'?.55:.32,stroke:K.s,'stroke-opacity':.4,'stroke-width':1.4},g);
+  const a=el('text',{class:'rtitle',x:r.x+14,y:r.y+24,'font-size':14,'font-weight':700,fill:K.t},gt);a.textContent=r.t;
+  const b=el('text',{class:'rtitle',x:r.x+14,y:r.y+40,'font-size':11,fill:'#5B6472'},gt);b.textContent=r.s;
+ }
+ for(const G of GROUPS){
+  el('rect',{class:'grp',id:'grp-'+G.id,x:G.x,y:G.y,width:G.w,height:G.h,rx:10,fill:'#FFF',stroke:'#993C1D','stroke-opacity':.55,'stroke-width':1.6,'stroke-dasharray':'5 3','fill-opacity':.55},g);
+  const a=el('text',{class:'rtitle',x:G.x+10,y:G.y+17,'font-size':12.5,'font-weight':700,fill:'#712B13'},gt);a.textContent=G.t;
+  const b=el('text',{class:'rtitle',x:G.x+10,y:G.y+28,'font-size':10,fill:'#5B6472'},gt);b.textContent=G.s;
+ }
+ el('rect',{x:250,y:800,width:430,height:245,rx:12,fill:KIND.store.f,'fill-opacity':.35,stroke:KIND.store.s,'stroke-opacity':.4},g);
+ const t=el('text',{class:'rtitle',x:264,y:822,'font-size':13,'font-weight':700,fill:KIND.store.t},gt);t.textContent='Platform storage';
+ const s=el('text',{class:'rtitle',x:664,y:822,'text-anchor':'end','font-size':10.5,fill:'#5B6472'},gt);s.textContent='glows when a step saves';
+}
+function drawNode(n){
+ const K=KIND[n.kind],g=el('g',{class:'node',id:'n-'+n.id},$('#gNodes'));
+ el('rect',{class:'ring',x:n.x-4,y:n.y-4,width:n.w+8,height:n.h+8,rx:13,stroke:K.s},g);
+ const r=el('rect',{class:'box',x:n.x,y:n.y,width:n.w,height:n.h,rx:10,fill:K.f,stroke:K.s,'stroke-width':1.5},g);
+ if(n.dashed)r.setAttribute('stroke-dasharray','6 4');
+ const u=el('use',{href:'#'+n.icon,x:n.x+10,y:n.y+10,width:24,height:24},g);u.style.color=K.s;
+ n.t.forEach((l,i)=>{const t=el('text',{x:n.x+42,y:n.y+25+16*i,'font-size':13.5,'font-weight':700,fill:K.t},g);t.textContent=l;});
+ const subs=wrap(n.s,Math.floor((n.w-20)/5.6)).slice(0,n.t.length>1?2:3);
+ const y0=n.y+25+16*n.t.length+4;
+ subs.forEach((l,i)=>{const t=el('text',{x:n.x+10,y:y0+14*i,'font-size':11.2,fill:K.t},g);t.textContent=l;});
+}
+function drawStores(){
+ for(const k in STORES){
+  const s=STORES[k],K=KIND.store,g=el('g',{class:'store',id:'s-'+k},$('#gStores'));
+  el('rect',{class:'ring',x:s.x-4,y:s.y-4,width:SW+8,height:SH+8,rx:12,stroke:K.s},g);
+  el('rect',{class:'box',x:s.x,y:s.y,width:SW,height:SH,rx:9,fill:'#fff',stroke:K.s,'stroke-width':1.5},g);
+  const u=el('use',{href:'#i-db',x:s.x+8,y:s.y+8,width:24,height:24},g);u.style.color=K.s;
+  const t=el('text',{x:s.x+40,y:s.y+26,'font-size':13,'font-weight':700,fill:K.t},g);t.textContent=s.t;
+  wrap(s.s,32).slice(0,2).forEach((l,i)=>{const q=el('text',{x:s.x+10,y:s.y+48+14*i,'font-size':11,fill:K.t},g);q.textContent=l;});
+  el('circle',{class:'tick',cx:s.x+SW-14,cy:s.y+14,r:10,fill:'#3B6D11'},g);
+  const ck=el('use',{class:'tick',href:'#i-check',x:s.x+SW-22,y:s.y+6,width:16,height:16},g);ck.style.color='#fff';
+ }
+}
+
+/* ---------- explicit routes (corridors and channels) ---------- */
+const PLAN_OUT=[[1735,221],[1735,44],[700,44],[700,250],[725,250]];
+const ORCH_CONN=[[675,245],[700,245],[700,44],[1862,44],[1862,262],[1885,262]];
+const NOMATCH_RC=[[1835,734],[1842,734],[1842,964],[1835,964]];
+const RET_EVID=[[1885,650],[1862,650],[1862,1244],[700,1244],[700,300],[675,300]];
+const ANALYSE=[[1145,262],[1170,262],[1170,585],[1735,585],[1735,547]];
+const RESP_PARSE=[[1885,614],[1860,614],[1860,499],[1835,499]];
+const RET_COMP=[[1735,1012],[1735,1258],[700,1258],[700,290],[725,290]];
+const RET_SF=[[1295,106],[1295,44],[700,44],[700,250],[725,250]];
+const CONS_UP=[[120,662],[120,1272],[2205,1272],[2205,777]];
+const CONS_SAP=[[120,662],[120,1272],[2910,1272],[2910,662]];
+const LEARN_OUT=[[455,745],[465,745],[465,1180],[1190,1180],[1190,1079],[1195,1079]];
+const NOEV_CTX=[[1395,290],[1405,290],[1405,734],[1395,734]];
+const NOEV_CAND=[[1415,290],[1405,290],[1405,734],[1395,734]];
+const ORCH_FUL=[[475,290],[465,290],[465,499],[455,499]];
+const REV_GOV=[[475,640],[465,640],[465,729],[455,729]];
+const API_RESP=[[2355,405],[2330,405],[2330,640],[2085,640]];
+const COL_RESP=[[2355,626],[2085,626]];
+const COL_POLL=[[2355,596],[2312,596],[2312,420],[2305,420]];
+const UP_RESP=[[2105,729],[2095,729],[2095,600],[2085,600]];
+const MODE_UP=[[2300,430],[2312,430],[2312,720],[2305,720]];
+const MODE_ALM=[[2300,360],[2330,360],[2330,269],[2355,269]];
+const doorY={s_slg:166,s_st22:248,s_gw:330,s_sys:412,s_su53:536,s_cfg:660,s_sysinfo:784};
+const apiDoor=id=>[[2555,384],[2557,384],[2557,doorY[id]],[2575,doorY[id]]];
+const colDoor=id=>[[2555,614],[2557,614],[2557,doorY[id]],[2575,doorY[id]]];
+
+/* ---------- error examples (real rules from the library) ---------- */
+const EX={
+ slg:{verify:{door:'s_cfg',api:'gC',what:'the posting-period setting for the company code and account type (the OB52 variant)',res:'period state'},label:'Posting period closed (FI, SLG1)',rule:'FI_002',title:'Posting period is closed',src:'SLG1',door:'s_slg',api:'gE',cond:'message indicates posting period closed for account type',fields:'message ID, message number and message text',cause:'Posting period control is not open for the company code and account type combination',fix:'OB52: find the posting period variant for the company code and open the period for the account type',owner:'FI consultant',ftype:'configuration',conf:96,symptom:'A posting fails with a closed-period message',inputs:'sap_user, time window, log object (optional)'},
+ st22:{label:'Program crashed: TIME_OUT (ST22)',rule:'BAS_004',title:'TIME_OUT',src:'ST22',door:'s_st22',api:'gE',cond:'dump type is TIME_OUT',fields:'dump type, failing program, dump text and variable values',cause:'Long-running logic or inefficient database access caused a dialog work process timeout',fix:'SQL trace (ST05), add missing indexes, move heavy work to a background job, read large tables in packages',owner:'ABAP developer',ftype:'custom code',conf:93,symptom:'A report ends in a short dump',inputs:'sap_user, time window, dump type (optional)'},
+ su53:{verify:{door:'s_su53',api:'gA',what:'the role data of the user, to see which role lacks the company code value',res:'role data'},label:'No authorization for company code (SU53)',rule:'AUTH_003',title:'No authorization for company code',src:'SU53',door:'s_su53',api:'gA',cond:'SU53 shows an organizational-level failure for company code',fields:'failed authorization object, field and value',cause:'Role does not include the required company code value in the organizational level settings',fix:'Find the object with the company code restriction, check the BUKRS values in the role, add the value and regenerate the profile',owner:'Security team',ftype:'authorization',conf:94,symptom:'A user is refused: no authorization for a company code',inputs:'sap_user (the last failed check is user-specific)'},
+ gw:{label:'Fiori app HTTP 500 (gateway)',rule:'INT_001',title:'HTTP 500 Internal Server Error',src:'/IWFND/ERROR_LOG',door:'s_gw',api:'gE',cond:'the gateway error log shows HTTP status 500',fields:'HTTP status and error text',cause:'Backend ABAP exception or application error caused a service call failure',fix:'Open the gateway error log entry by user and time, follow the backend error link, check the matching short dump in ST22, fix the exception or data condition',owner:'ABAP developer',ftype:'custom code',conf:94,symptom:'A Fiori app shows a server error',inputs:'sap_user, time window, service name (optional)'},
+ job:{label:'Background job cancelled (SM37)',rule:'BAS_015',title:'Job canceled',src:'SM37',door:'s_sys',api:'gE',cond:'background job status equals canceled',fields:'job status and job log',cause:'Scheduled background job was cancelled due to a runtime dump, authorization failure or missing dependency',fix:'Open the job log and spool in SM37, find the specific error, check ST22 or SU53 for the technical user and time, correct it and reschedule',owner:'Basis team',ftype:'system or code',conf:85,symptom:'A scheduled job did not finish',inputs:'job name, status, time window'}
+};
+
+/* ---------- step builders ---------- */
+const OW={cust:['Customer','person'],cons:['Consultant','person'],plat:['UTP','plat'],aria:['ARIA','aria'],conn:['Connecting layer','conn'],sap:['SAP side','sap']};
+const L=(a,b,label,o)=>Object.assign({a,b,label},o||{});
+const RT=(a,b,label,label2,o)=>Object.assign({a,b,label,rt:label2},o||{});
+const X=(a,b,label,pts,o)=>Object.assign({a,b,label,pts},o||{});
+let PH='';
+const S=(owner,title,desc,legs,flows,saves,active)=>({ph:PH,owner,title,desc,legs:legs||[],flows:flows||[],saves:saves||[],active:active||[]});
+
+function intake(cls){return (PH='Intake',[
+ S('cust','Ticket raised','A customer raises a ticket through the portal, e-mail or API. Jira intake comes later.',[L('customer','intake','ticket + files')],['subject and description','attachments (for example an error screenshot)','customer, channel, time']),
+ S('plat','Case created','Experience & Intake validates the ticket, removes duplicates and keeps the attachments. Universal Support Core opens the case in state New and starts the SLA clock. For incidents the SLA is Response plus Resolution.',[L('intake','core','validated ticket')],['validated ticket and attachments','intake channel'],[['case','Case row, state New, SLA clock started'],['audit','Intake and case-creation events']]),
+ S('plat','Case opened, orchestrator starts','Core publishes a case-opened event. The Orchestrator reads the case when it needs it and plans the steps for this case.',[L('core','orch','case opened (event)')],['event: case id, tenant','the case itself is read on demand']),
+ S('plat','Governance check before the step','Before every step the Orchestrator asks Governance whether the step is allowed. The check is synchronous. Each engine also sends an audit event, and the event must be stored before the step counts as done.',[RT('orch','gov','step allowed?','allowed')],['request: case id, step, who or what will run it','answer: allowed or refused, with policy reference'],[['audit','Governance decision']])
+]);}
+
+function classify(cls){return (PH='Classification',[
+ S('plat','Case sent to the ARIA gateway','The Orchestrator sends the case to the ARIA layer with the ticket text and its source. The gateway is the single door to every ARIA plug-in. It hides internals and writes audit events. (In the design documents this layer is Ticket Intelligence plus technology selection, ORC-02.)',[L('orch','gateway','classify request')],['case id, tenant','ticket text and attachment references','source: queue, mailbox, project','classification so far']),
+ S('aria','Layer 1: taxonomy matcher','Deterministic (T0). The source gives a technology hint: a SAP queue points to SAP. Signal patterns pick out error codes, message IDs, dump names, transaction codes, system IDs and HTTP codes and map them to the customer taxonomy values.',[L('gateway','matcher','text + source')],['in: ticket text, source, tenant','out: technology hint and strong signals (for example ST22, TIME_OUT)','out: taxonomy values those signals map to']),
+ S('aria','Layer 2: text model','One bounded model call through the model gateway, on masked ticket text. It copies facts with the quote they came from (AT-01) and suggests one value per taxonomy dimension, which must exist in the customer list (AT-02). It may answer cannot tell. Output that fails the fixed schema is retried once, then goes to a person.',[L('matcher','llm','masked text + hints'),L('taxonomy','llm','allowed values')],['in: masked text, hints, the customer value lists','out: problem, process, system, error text, each with its quote','out: a value and confidence per dimension']),
+ S('aria','Fusion and decision','Both layers are compared. If they agree and confidence is above the threshold held by Governance, the case is routed. Below it, a person or a rule confirms. A request, enhancement or assessment never goes to the rule engine.',[L('matcher','fusion','signals'),L('llm','fusion','values + facts')],['in: Layer 1 signals, Layer 2 values and facts','out: one classification record','out: confidence per dimension, whether the layers agreed']),
+ S('aria','Technology router','The router picks the registered ARIA extension from the technology value (SAP in Phase 1, Salesforce later). An unknown technology goes to a person instead of a guess.',[L('fusion','router','classification record')],['technology: '+cls.tech,'work type: '+cls.wt,'module and symptom']),
+ S('aria','Classification returned to the platform','The classification goes back through the gateway to the Orchestrator. It is an AI Inference until a person or rule confirms it, and it is stored on the case.',[L('router','gateway','classification'),L('gateway','orch','classification + route')],['classification and confidence','the route chosen'],[['case','Classification and confidence stored on the case (AI Inference)'],['audit','Routing decision']])
+]);}
+
+function handover(){return (PH='Hand over',[
+ S('plat','Hand over to ARIA for SAP','For a SAP case the Orchestrator passes the structured record through the gateway and the router to ARIA for SAP: technology, work type, module, symptom and entities. The first question to ARIA for SAP is which evidence this case needs.',[L('orch','gateway','case record'),L('gateway','router','route: SAP'),L('router','a_ctx','structured record')],['work type, module, symptom','entities: message ID or dump name, user, system, client, time'])
+]);}
+
+function evidenceSteps(ex,mode){
+ PH='Evidence plan';
+ const door=ex.door,s=[];
+ s.push(S('aria','Case context built','ARIA for SAP builds the facts from the structured record: '+ex.symptom.toLowerCase()+', the message or dump name, user, system, client, time and module. Anything missing is marked missing and never guessed.',[],['facts with a missing marker where unknown'],[],['a_ctx']));
+ s.push(S('aria','Candidate rules selected','The selector finds released rules that fit the symptom. Here: '+ex.rule+', '+ex.title+'. It reads '+ex.src+' where '+ex.cond+'. Only released rule versions run on real cases.',[L('a_ctx','a_cand','facts')],['in: symptom, entities, module','out: candidate rules and the source each one reads']));
+ s.push(S('aria','Evidence plan','The planner merges what the candidate rules and the catalogue scenario need and removes duplicates. What the extension needs is registered with it (TEC-01); the catalogue names the evidence source for each scenario. This is configuration, not a model decision. '+ex.rule+' needs '+ex.src+', so the plan is one read of '+ex.src+'.',[L('a_cand','a_plan','candidate rules + sources'),RT('a_plan','a_reg','evidence needed for '+ex.src+'?','evidence type, inputs')],['out: evidence type '+ex.src+' from the '+APIN[ex.api]+', inputs: '+ex.inputs,'also once per case: system information (system, client, release) from the System Information API','collect only what the rule needs']));
+ PH='Collection';
+ s.push(S('aria','Evidence request to the connecting layer','ARIA for SAP sends the evidence request straight to the connecting layer. ARIA still does not connect to the customer system itself: only the connecting layer does.',[L('a_plan','c_in','collect this evidence')],['request: evidence type, system, scope, read-only','time window and inputs','only what the rule needs']));
+ s.push(S('conn','Allow-list','Default deny. Only named calls and named evidence types pass. No generic table reads, and never direct database access.',[L('c_in','c_allow','validated request')],['in: evidence type '+ex.src+', system, scope','out: the named call it maps to, or refused']));
+ s.push(S('conn','Mode, credentials and limits','The mode decides how evidence is obtained for this customer: A upload, B collector push, C Cloud ALM, D direct read-only pull, E hosted on BTP. The vault supplies the read-only technical user and the limits cap rows and time window.',[L('c_allow','c_mode','allowed call'),L('c_vault','c_mode','technical user secret'),L('c_lim','c_mode','row and time limits')],['mode for this customer: '+({D:'D direct read-only pull',B:'B customer-side collector',A:'A upload'}[mode]),'the secret is used and never logged']));
+ PH='SAP side';
+ if(mode==='D'){
+  s.push(S('conn','Call SAP: direct read-only','The connector calls a read-only API in the customer SAP system with the technical user. This needs a controlled network path from the platform to the customer. Which APIs can be read is to verify in the sandbox.',[L('c_mode','s_api','read-only call')],['allow-listed call only','technical read-only user']));
+  s.push(S('sap','SAP API layer authorises','The read-only layer, built with the SAP team, authenticates the technical user, checks the minimum authorizations for this call (test V-10) and routes it to the right door.',[],['authentication and authorization of the technical user','routing to the '+ex.src+' door'],[],['s_api']));
+  s.push(S('sap','System Information API: confirm the system','First call of the case. The System Information API (custom ABAP with REST/OData) returns the system ID, client, release and installed components, so the analysis uses the right system and release. S/4HANA and ECC can behave differently. It can be kept per system rather than read again for every case.',[RT('s_api','s_sysinfo','read system info','ID, client, release',{pts:apiDoor('s_sysinfo')})],['returned: system ID, client, release, components (proposed fields)']));
+  s.push(S('sap',APIN[ex.api]+' reads '+ex.src,'The entry routes the evidence type to the '+APIN[ex.api]+' (custom ABAP), which reads '+ex.src+' for the user and time window. It returns only what the rule needs: '+ex.fields+'.',[RT('s_api',door,'read '+ex.src,'entries',{pts:apiDoor(door)})],['API: '+APIN[ex.api],'read: '+ex.inputs,'returned: '+ex.fields]));
+  s.push(S('sap','Records returned masked','The layer returns the records masked at source, with a status: found, not found, not available or refused.',[X('s_api','c_resp','masked records + status',API_RESP)],['source (system, client, type, object), event time','content: '+ex.fields,'status: found, not found, not available or refused']));
+ }else if(mode==='B'){
+  s.push(S('sap','Collector picks up the request','The TECNICS collector inside the customer SAP system accepts no inbound connection. It starts the contact itself, outbound over HTTPS. How the collector learns what to read is not decided yet; this shows one option, to prove in the sandbox (test V-08).',[X('s_col','c_mode','poll for requests (outbound HTTPS)',COL_POLL,{rt:'queued evidence request'})],['outbound HTTPS only','request: evidence type, user, time window']));
+  s.push(S('sap','Collector reads system information','First read of the case: system ID, client, release and components, the same information the System Information API gives in mode D.',[RT('s_col','s_sysinfo','read system info','ID, client, release',{pts:colDoor('s_sysinfo')})],['returned: system ID, client, release, components (proposed fields)']));
+  s.push(S('sap','Collector reads the source','The collector reads the allow-listed source inside SAP: '+ex.src+'. This is the same source the '+APIN[ex.api]+' covers. Whether the collector calls that API or reads the source itself is to confirm with the SAP team.',[RT('s_col',door,'read '+ex.src,'entries',{pts:colDoor(door)})],['read: '+ex.inputs,'returned: '+ex.fields]));
+  s.push(S('sap','Collector masks and pushes','The collector masks personal data and business values the rule does not need (test V-07), then sends the evidence out over HTTPS.',[X('s_col','c_resp','masked evidence (HTTPS push)',COL_RESP)],['masked evidence with source and time','status: found, not found, not available or refused']));
+ }else{
+  s.push(S('conn','Ask for an upload','Mode A needs no connection. The case asks the requester or a consultant to attach the file (manual evidence upload).',[X('c_mode','c_up','upload request',MODE_UP)],['what to attach: '+ex.src+' export for the user and time']));
+  s.push(S('cons','File attached','The requester or a consultant exports the log or dump from SAP and attaches it to the case, following the masking guidance.',[X('consultant','c_up','log or dump file',CONS_UP,{dashed:1})],['export file']));
+  s.push(S('conn','Masked before storing','The upload is masked before it is stored and passed on.',[X('c_up','c_resp','file',UP_RESP)],['masked file']));
+ }
+ s.push(S('conn','Response handler checks','The handler checks the status, the size cap and that the masked flag is set. Every call to a customer system is logged with who, what, when and result.',[L('c_resp','c_audit','call result')],['status, size, masked flag','audit: who, what, when, result'],[['audit','Call logged: who, what, when, result']]));
+ PH='Analysis';
+ s.push(S('conn','Evidence handed to ARIA for SAP','The connecting layer passes the evidence, with its source and time, straight to ARIA for SAP.',[X('c_resp','a_parse','evidence + source + time',RESP_PARSE)],['evidence with source and time']));
+ s.push(S('aria','Evidence parsed','The parser turns the structured parts into evidence items. A model may read the free-text parts of dumps and logs, and every item carries the line it came from (AT-06). For '+ex.src+': '+ex.fields+'.',[],['evidence items with line references'],[],['a_parse']));
+ s.push(S('aria','Second masking check and hash','The platform checks masking a second time and hashes the content. The evidence is saved as Observed Evidence: facts only, no conclusion yet.',[L('a_parse','a_mask','evidence items')],['masked items','content hash'],[['evid','Observed Evidence with source, time and hash, linked to the ticket'],['audit','Evidence stored']]));
+ s.push(S('aria','Evidence ready for the rules','The facts builder produces the structured evidence that the rules are matched against.',[L('a_mask','a_facts','structured evidence')],['evidence source '+ex.src,'content: '+ex.fields]));
+ return s;
+}
+
+function ruleSteps(ex,noMatch,mode){
+ PH='Resolution';
+ const s=[];
+ s.push(S('aria','Mechanism selected','The selector chooses the mechanism from the work type and what exists. An incident with evidence goes to the rule engine. A scenario with no rule gets consultant steps drafted from the catalogue. An assessment goes to the assessment classifier.',[L('a_facts','r_sel','facts + work type')],['in: evidence, work type, candidate rules','out: mechanism = rule engine']));
+ if(!noMatch){
+  s.push(S('aria','Rule engine (T0) matches','Deterministic rule matching over released rule versions. It returns every matching rule with rule ID, version and rule-set ID. It may write AI Inference and Recommendation, and it can never write Confirmed Root Cause. A model never overrides a rule match.',[L('r_sel','r_rule','evidence + candidate rules')],['in: structured evidence, released rule versions','match: '+ex.rule+' where '+ex.cond]));
+  s.push(S('aria','Trace of the match','The trace lists each condition with the field, the operator, the expected value and the actual value quoted from the evidence, plus the evidence ID and the place in the text. The consultant can check the match without opening the rule store. The confidence comes from the rule ('+ex.conf+' for '+ex.rule+').',[L('r_rule','r_rank','matched rules')],['rule '+ex.rule+': '+ex.title,'cause: '+ex.cause,'owner: '+ex.owner+', fix type: '+ex.ftype,'fix steps: '+ex.fix]));
+  if(ex.verify&&mode&&mode!=='A'){
+   const v=ex.verify;PH='Verification (optional)';
+   s.push(S('sap','Optional second read: '+APIN[v.api],'A second, bounded read to confirm the cause, not part of the first pass. For '+ex.rule+' it checks '+v.what+'. It takes the same route as the first read: through the connecting layer to the SAP side. Which reads exist as released APIs is to verify (test V-06).',[mode==='B'?RT('s_col',v.door,'read for verification',v.res,{pts:colDoor(v.door),dashed:1}):RT('s_api',v.door,'read for verification',v.res,{pts:apiDoor(v.door),dashed:1})],['API: '+APIN[v.api],'read: '+v.what]));
+   PH='Resolution';
+  }
+  s.push(S('aria','Explanation drafted (T3)','A model writes the explanation from the rule match and the evidence. Code checks that every claim cites an evidence ID that exists and that the quote matches. Unsupported claims are removed. It is labelled AI Inference.',[L('r_rank','r_expl','match + evidence items')],['in: rule match, evidence items','out: explanation with a citation for each claim']));
+ }else{
+  s.push(S('aria','Rule engine (T0): no rule matched','No released rule fits this evidence. The right answer is no rule matched, not a guess. The closest rules and the facts compared are kept so the consultant can see why none applies.',[L('r_sel','r_rule','evidence + candidate rules')],['in: structured evidence','out: no rule matched']));
+  s.push(S('aria','Closest rules listed','The closest rules and the conditions that failed are passed on. A model-led investigation (agent loop, read-only) is design only and is not part of MVP 1, so the case goes to a consultant.',[L('r_rule','r_rank','closest rules')],['closest rules and failed conditions']));
+ }
+ s.push(S('aria','Similar cases (optional)','Knowledge Intelligence can add validated similar cases. Search is filtered by customer before it runs, and only validated resolutions are used.',[L('r_sel','r_sim','case summary'),L('r_sim','r_comp','similar closed cases')],['validated similar cases with source and version, if any']));
+ s.push(S('aria','Result composed','The composer builds the evidence states: Observed Evidence, AI Inference and Recommendation. Confirmed Root Cause stays empty. Confidence is calibrated from past outcomes (ORC-06) and compared with the threshold held by Governance.',[noMatch?X('r_rank','r_comp','closest rules, no match',NOMATCH_RC):L('r_expl','r_comp','explanation + steps')],['the states, root cause empty','confidence compared with the threshold']));
+ return s;
+}
+
+function returnSteps(){
+ PH='Return';
+ return [
+  S('aria','Result back to the Orchestrator','The result goes back through the ARIA gateway to the Orchestrator: inference with evidence references and confidence. The gateway hides internals and writes an audit event.',[X('r_comp','gateway','inference + evidence refs',RET_COMP),L('gateway','orch','inference + confidence')],['inference, recommendation, confidence','evidence references'],[['audit','Result returned']]),
+  S('plat','Recommendation prepared','Resolution & Execution assembles the recommendation record for the case. Executing an approved change is a later increment and is disabled in MVP 1, so a person makes every change.',[L('orch','rex','result')],['AI Inference, Recommendation','Confirmed Root Cause: empty'],[['case','AI Inference and Recommendation stored; root cause empty'],['audit','Recommendation prepared']]),
+  S('plat','Case to the review workspace','The case with its evidence states appears in the review workspace and goes to the consultant.',[L('rex','review','case + evidence states'),L('review','consultant','evidence + proposal')],['evidence, matched rule, trace','proposed cause and fix steps'])
+ ];
+}
+
+function tailA(){
+ PH='Review and close';
+ return [
+  S('cons','Consultant reviews','The consultant sees the evidence, the matched rule with its trace, the cause and the fix steps. They accept, edit or reject, or ask for more evidence, which sends one more bounded request.',[],['actions: accept, edit, reject, more evidence'],[],['consultant','review']),
+  S('cons','Change made in the system','The fix is made directly in SAP by a person: a setting, a role, master data or code. The platform and ARIA never write to SAP in MVP 1.',[X('consultant','s_sap','change by a person',CONS_SAP,{dashed:1})],['no data flows from the platform']),
+  S('cons','Confirm and close','Only a person sets the Confirmed Root Cause. The case is resolved and the SLA clock stops.',[L('consultant','review','verdict + root cause')],['confirmed root cause','verdict on the ARIA proposal'],[['case','Confirmed Root Cause, state Resolved, SLA stopped'],['audit','Verdict and closure']]),
+  (PH='Learning',S('plat','Outcome recorded on the result','Accepted, edited or rejected is recorded with the reviewer and time. These fields exist in MVP 1 and stay a record. Using outcomes to update rule confidence and rules (TEC-07) is proposed for MVP 2 and always through a reviewed change.',[X('review','govern','outcome',REV_GOV)],['rule ID and version, outcome, reviewer, time'],[['case','Outcome fields on the result']]))
+ ];
+}
+
+function tailNew(){
+ PH='Review and close';
+ const s=[
+  S('cons','Handed to a consultant','The consultant gets the ticket, the observed evidence and the closest rules.',[],['ticket, evidence, closest rules'],[],['consultant','review']),
+  S('cons','Resolved in the system','The consultant finds the cause and fixes it directly in SAP. The platform never writes to SAP in MVP 1.',[X('consultant','s_sap','change by a person',CONS_SAP,{dashed:1})],['no data flows from the platform']),
+  S('cons','Resolution recorded','The consultant records the root cause, the fix steps and the evidence that proved it. Only a person sets the Confirmed Root Cause.',[L('consultant','review','cause, fix, evidence')],['root cause','fix steps','which evidence showed it'],[['case','Confirmed Root Cause, resolution, state Resolved'],['audit','Resolution recorded']])
+ ];
+ PH='Learning (proposed)';
+ s.push(S('plat','Correction proposed','Proposed, not built in MVP 1 (TEC-07 is proposed for MVP 2). The resolution is kept as a proposal linked to the ticket and its evidence. It is not a rule.',[X('review','govern','resolution as a proposal',REV_GOV)],['pattern, evidence needed, cause, fix steps, owner'],[['rules','Proposal, linked to ticket and evidence']]));
+ s.push(S('aria','New draft version','An approved proposal becomes a new draft rule version linked to the finding. Released versions are never edited. The rule needs test cases that pass before release.',[X('govern','r_learn','proposal to draft',LEARN_OUT,{rt:'draft rule + tests'})],['draft rule: sources, conditions, fix steps','test cases']));
+ s.push(S('plat','Release approval','A named expert approves. The release needs a validation record or a written waiver. The author cannot approve their own release, and rule release is a governed action that is logged. The statuses are draft, reviewed, released and retired.',[],['validation record or waiver','named approver, not the author'],[['audit','Release approval']],['govern']));
+ s.push(S('plat','New rule set','A rule set is a named, immutable list of released rule versions with a content hash. A release makes a new rule set and the old one stays readable, so any result can be replayed.',[],['rule version, rule-set ID, hash, approver'],[['rules','New rule version and rule set (immutable); old ones stay readable'],['audit','Rule release']],['govern']));
+ s.push(S('aria','Rule engine uses it','From the next run the rule engine matches the released version. Draft and reviewed versions run only in a flagged test mode and never attach to a ticket.',[],['released rule versions only'],[],['r_rule']));
+ return s;
+}
+
+/* ---------- scenarios ---------- */
+const SCEN={
+ inc:{label:'Incident: rule found',ex:true,mode:true,
+  facts:ex=>[['Ticket type','Incident with a matching rule'],['Rule','('+ex.rule+') '+ex.title],['Evidence','Needs '+ex.src+' through the '+APIN[ex.api]],['Resolved by','Consultant, using the ARIA proposal'],['Fix type',ex.ftype+', owner: '+ex.owner],['SLA','Response + Resolution']],
+  steps:(ex,mode)=>[...intake(),...classify({tech:'SAP',wt:'Incident'}),...handover(),...evidenceSteps(ex,mode),...ruleSteps(ex,false,mode),...returnSteps(),...tailA()]},
+ new:{label:'Incident: new pattern',ex:false,mode:true,
+  facts:()=>[['Ticket type','Incident, no matching rule'],['Evidence','ST22 dump through the Error and Log API'],['ARIA','No released rule fits'],['Resolved by','Consultant, who records the resolution'],['After closing','Proposed (MVP 2): correction, draft version, named approver, new rule set']],
+  steps:(ex,mode)=>[...intake(),...classify({tech:'SAP',wt:'Incident'}),...handover(),...evidenceSteps(EX.st22,mode),...ruleSteps(EX.st22,true),...returnSteps(),...tailNew()]},
+ nor:{label:'Incident: no rule exists',ex:false,mode:false,
+  facts:()=>[['Ticket type','Incident in an area with no rules (for example master data)'],['ARIA','Asked, no released rule applies'],['Evidence','No rule needs any, so none is read automatically'],['Resolved by','Consultant, with steps drafted from the catalogue'],['Model-led investigation','Design only, not in MVP 1']],
+  steps:()=>{
+   const s=[...intake(),...classify({tech:'SAP',wt:'Incident'}),...handover()];PH='Resolution';
+   s.push(S('aria','Case context built','ARIA for SAP builds the facts. The symptom is a master data problem, for example a material not planned by MRP.',[],['facts'],[],['a_ctx']));
+   s.push(S('aria','No candidate rule','The selector finds no released rule for this symptom. This is typical for master data problems and the newer SAC, BTP and RAP areas. ARIA does not guess.',[L('a_ctx','a_cand','facts')],['candidate rules: none']));
+   s.push(S('aria','Mechanism: consultant steps','With no rule and no evidence to read, the selector chooses consultant steps drafted from the matched catalogue scenario.',[X('a_cand','r_sel','no candidate rule',NOEV_CAND)],['mechanism = consultant steps']));
+   s.push(S('aria','Consultant steps drafted (T2)','One bounded model call drafts ordered steps from the matched catalogue scenario text, and each step cites a catalogue line (AT-08). Part of the catalogue is authored rather than mined from real tickets. A person edits and approves the steps.',[L('r_sel','r_chk','type + facts'),L('r_chk','r_comp','steps with citations')],['ordered steps, each with its catalogue line'],[]));
+   s.push(...returnSteps().slice(0,1));
+   PH='Review and close';
+   s.push(S('plat','Steps and task created','The Orchestrator hands the steps to Fulfilment and tasks. The task list is tracked there and the consultant works through it.',[X('orch','fulfil','steps + tasks',ORCH_FUL),L('fulfil','consultant','task + steps')],['task, steps'],[['case','Steps and tasks attached to the case'],['audit','Task created']]));
+   s.push(S('cons','Consultant checks and fixes in SAP','The consultant looks at the screens in SAP and fixes the data, for example extends a material to a plant. This happens outside the platform.',[X('consultant','s_sap','looks and fixes',CONS_SAP,{dashed:1})],['no data flows from the platform']));
+   s.push(S('cons','Resolution recorded','The consultant records the cause, the fix and the fix type, ticks the steps and closes the case. Only a person sets the Confirmed Root Cause.',[L('consultant','fulfil','cause, fix, fix type')],['root cause, fix steps, fix type'],[['case','Confirmed Root Cause, resolution, state Resolved'],['audit','Closure']]));
+   PH='Learning (proposed)';
+   s.push(S('plat','Closed case offered as a knowledge candidate','Core publishes a case-closed event with the validated resolution. Knowledge Intelligence can draft a knowledge candidate from it, and the Knowledge Manager approves it. A repeating pattern could later become a rule proposal (proposed for MVP 2).',[L('fulfil','orch','case closed (event)')],['validated resolution, evidence links'],[['audit','Case closed event']]));
+   return s;}},
+ req:{label:'Request / Enhancement',ex:false,mode:false,
+  facts:()=>[['Ticket type','Request, enhancement or new feature'],['Rule engine','Not used, nothing to diagnose'],['Evidence','None needed'],['Resolved by','Fulfilment steps, done by a person'],['SLA','Response + Fulfilment; enhancements follow project timelines']],
+  steps:()=>{
+   const s=[...intake(),...classify({tech:'SAP',wt:'Request'}),...handover()];PH='Resolution';
+   s.push(S('aria','Case context built','ARIA for SAP builds the facts. The case is a request, so there is nothing to diagnose.',[],['facts: request type, system, module'],[],['a_ctx']));
+   s.push(S('aria','Mechanism: fulfilment steps','No evidence is needed. The context goes straight to the mechanism selector, which chooses fulfilment steps.',[X('a_ctx','r_sel','no SAP evidence needed',NOEV_CTX)],['mechanism = fulfilment steps']));
+   s.push(S('aria','Fulfilment steps proposed','The mechanism drafts the steps for this request type from the matched catalogue scenario, each citing a catalogue line. Example: create a user, check approvals, assign roles, check segregation of duties, send credentials. For an enhancement: document the rule, build, test in quality, transport.',[L('r_sel','r_chk','request type + facts'),L('r_chk','r_comp','steps with citations')],['step list for the request type']));
+   s.push(...returnSteps().slice(0,1));
+   PH='Review and close';
+   s.push(S('plat','Task list created','The Orchestrator hands the steps to Fulfilment and tasks. The SLA is Response plus Fulfilment, and the diagnosis states are skipped.',[X('orch','fulfil','task + steps',ORCH_FUL),L('fulfil','consultant','task + steps')],['task, steps, approvals needed'],[['case','Task list; SLA Response + Fulfilment'],['audit','Task created']]));
+   s.push(S('cons','Done in SAP','A person carries out the steps in SAP: for example the user and roles in SU01 and PFCG, or a new pricing condition tested in quality and then transported.',[X('consultant','s_sap','change by a person',CONS_SAP,{dashed:1})],['no data flows from the platform']));
+   s.push(S('cons','Fulfilled and closed','The consultant ticks the steps and closes the ticket.',[L('consultant','fulfil','done + notes')],['steps completed, notes'],[['case','Steps ticked, state Fulfilled, closed'],['audit','Closure']]));
+   return s;}},
+ ta:{label:'Technical assessment',ex:false,mode:false,
+  facts:()=>[['Ticket type','Technical assessment (Clean Core review, proposed type)'],['Evidence','Code-check results, uploaded (mode A)'],['ARIA','Parses results, proposes level A to D'],['Resolved by','Developer reviews and signs off'],['SLA','Not applicable by default (proposed)']],
+  steps:()=>{
+   const s=[...intake(),...classify({tech:'SAP',wt:'Technical Assessment'})];PH='Assessment';
+   s.push(S('plat','Assessment task created','The Orchestrator creates the assessment task in Fulfilment and tasks. It does not follow the incident lifecycle (proposed).',[X('orch','fulfil','assessment task',ORCH_FUL),L('fulfil','consultant','scope')],['scope of the review'],[['case','Assessment record; no incident SLA (proposed)']]));
+   s.push(S('plat','ARIA for SAP told to expect results','The router hands the structured record to ARIA for SAP so it can match the results when they arrive.',[L('orch','gateway','analyse request'),L('gateway','router','route: SAP'),L('router','a_ctx','structured record')],['work type: Technical Assessment','scope']));
+   s.push(S('cons','Code checks run in the system','The developer runs SAP code checks on the custom objects in scope. This happens inside SAP, outside the platform.',[X('consultant','s_sap','run code checks',CONS_SAP,{dashed:1})],['the check runs in SAP'] ));
+   PH='Evidence';
+   s.push(S('cons','Results uploaded','The developer exports the check results and uploads them. In phase 1 results are uploaded, not read from SAP.',[X('consultant','c_up','code-check results',CONS_UP,{dashed:1})],['results file']));
+   s.push(S('conn','Masked and checked','The file is masked and checked, then passed to ARIA.',[X('c_up','c_resp','results file',UP_RESP),L('c_resp','c_audit','call result')],['masked file'],[['audit','Upload received']]));
+   s.push(S('conn','Results handed to ARIA for SAP','The connecting layer passes the results, with their source and time, straight to ARIA for SAP.',[X('c_resp','a_parse','results + source + time',RESP_PARSE)],['results file with source and time']));
+   s.push(S('aria','Parsed, masked and hashed','The parser turns the results into findings per object. A second masking check and a content hash follow. Saved as Observed Evidence.',[L('a_parse','a_mask','findings')],['findings per object','content hash'],[['evid','Code-check results with hash'],['audit','Evidence stored']]));
+   s.push(S('aria','Facts built','The facts builder prepares the findings for the classifier.',[L('a_mask','a_facts','findings')],['findings']));
+   PH='Resolution';
+   s.push(S('aria','Mechanism: assessment classifier','The selector chooses the assessment classifier for a technical assessment.',[L('a_facts','r_sel','findings + work type')],['mechanism = assessment classifier']));
+   s.push(S('aria','Level A to D proposed','The classifier proposes the Clean Core level A to D, a rectification approach and a timeline bucket. This is a proposal. The A to D wording is still to be checked against SAP Note 3578329.',[L('r_sel','r_ass','findings'),L('r_ass','r_comp','level, approach, timeline')],['level A to D, approach, timeline bucket, target state']));
+   s.push(...returnSteps());
+   PH='Review and close';
+   s.push(S('cons','Developer signs off and closes','The developer confirms or adjusts the assessment and closes it.',[L('consultant','review','confirmed assessment')],['confirmed level, notes'],[['case','Assessment confirmed, closed'],['audit','Closure']]));
+   return s;}},
+ sfo:{label:'Incident (illustrative)',ex:false,mode:false,
+  facts:()=>[['Ticket type','Incident in another technology'],['UTP','Same intake, case, orchestration, review'],['ARIA layer','Same gateway and classification'],['Plug-in','Its own rules, registry and connector'],['Status','Illustrative. Not designed yet.']],
+  steps:()=>{
+   const s=[...intake(),...classify({tech:'Salesforce',wt:'Incident'})];PH='Hand over';
+   s.push(S('plat','Hand over to ARIA for Salesforce','The technology label decides which plug-in receives the structured record.',[L('orch','gateway','analyse request'),L('gateway','router','route: Salesforce'),L('router','a_sf','structured record',{dashed:1})],['work type, symptom, entities']));
+   PH='Evidence';
+   s.push(S('aria','Evidence request','The plug-in registers its own evidence needs and rules (to be designed). In the documented flow the Orchestrator asks the connector framework, so this view is illustrative.',[L('a_sf','c_sf','evidence request',{dashed:1})],['ticket, tenant, system, evidence type, time window']));
+   s.push(S('conn','Connector calls the system','Same controls as for SAP: governance check, allow-list, credentials, limits, audit. Which Salesforce logs and APIs apply is not decided.',[L('c_sf','s_sforg','read-only call',{dashed:1})],['allow-listed read-only call'],[['audit','Call logged']]));
+   s.push(S('sap','Records returned','The system returns masked records with a status.',[L('s_sforg','c_sf','masked records',{dashed:1}),L('c_sf','a_sf','evidence',{dashed:1})],['records with status'],[['evid','Observed Evidence with hash']]));
+   PH='Resolution';
+   s.push(S('aria','Rules matched and result composed','The plug-in matches its own rules and composes the same four-state result.',[],['four-state result with trace'],[],['a_sf']));
+   PH='Return';
+   s.push(S('aria','Result back through the gateway','The result returns through the ARIA gateway to the Orchestrator.',[X('a_sf','gateway','result + trace',RET_SF,{dashed:1}),L('gateway','orch','result + trace')],['four-state result'],[['audit','Result returned']]));
+   s.push(S('plat','Recommendation prepared','Resolution & Execution prepares the recommendation.',[L('orch','rex','result')],['AI Inference, Recommendation'],[['case','AI Inference and Recommendation stored']]));
+   s.push(S('plat','Case to the review workspace','The consultant sees the case and decides. Any change in the system is made by a person outside the platform.',[L('rex','review','case + four states'),L('review','consultant','evidence + proposal')],['evidence, proposal']));
+   PH='Review and close';
+   s.push(S('cons','Confirm and close','Only the consultant sets the Confirmed Root Cause.',[L('consultant','review','verdict + root cause')],['confirmed root cause'],[['case','Confirmed Root Cause, state Resolved'],['audit','Closure']]));
+   PH='Learning';
+   s.push(S('plat','Outcome recorded','The outcome is recorded with the reviewer and time, as for SAP.',[X('review','govern','outcome',REV_GOV)],['outcome, reviewer, time'],[['case','Outcome fields on the result']]));
+   return s;}}
+};
+const TECH={sap:{label:'SAP',scen:['inc','new','nor','req','ta']},sf:{label:'Salesforce (illustrative)',scen:['sfo']}};
+const MODES={D:'D: direct read-only',B:'B: collector push',A:'A: upload'};
+
+/* ---------- routing ---------- */
+function pts(leg){
+ if(leg.pts)return leg.pts.map(p=>({x:p[0],y:p[1]}));
+ const A=N[leg.a],B=N[leg.b];let P;const c=n=>({x:n.cx,y:n.cy});
+ if(Math.abs(A.cy-B.cy)<4||Math.abs(A.cx-B.cx)<4)P=[c(A),c(B)];
+ else{const mx=B.cx>A.cx?(A.x+A.w+B.x)/2:(A.x+B.x+B.w)/2;P=[c(A),{x:mx,y:A.cy},{x:mx,y:B.cy},c(B)];}
+ const f=P[0],f1=P[1],l=P[P.length-1],l1=P[P.length-2];
+ if(Math.abs(f.y-f1.y)<1)f.x=f1.x>f.x?A.x+A.w+3:A.x-3;else f.y=f1.y>f.y?A.y+A.h+3:A.y-3;
+ if(Math.abs(l.y-l1.y)<1)l.x=l1.x<l.x?B.x-5:B.x+B.w+5;else l.y=l1.y<l.y?B.y-5:B.y+B.h+5;
+ return P;
+}
+const dOf=P=>P.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ');
+const colorOf=o=>KIND[OW[o][1]];
+
+/* ---------- state ---------- */
+let tech='sap',sc='inc',exk='slg',mode='D',steps=[],idx=0,playing=true,frozen=false,busy=false,layerFirst={},speed=0.6,token=0,used=new Set(),zoom=1,overview=false;
+const stage=$('#stage'),svg=$('#svg');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+
+/* ---------- camera ---------- */
+const cam={tx:0,ty:0,manual:0};
+function look(x,y){cam.tx=x*zoom-stage.clientWidth/2;cam.ty=y*zoom-stage.clientHeight/2;}
+function camLoop(){
+ if($('#follow').checked&&!overview&&performance.now()>cam.manual){
+  const mx=Math.max(0,svg.getBoundingClientRect().width-stage.clientWidth),my=Math.max(0,svg.getBoundingClientRect().height-stage.clientHeight);
+  const tx=Math.min(mx,Math.max(0,cam.tx)),ty=Math.min(my,Math.max(0,cam.ty));
+  const dx=tx-stage.scrollLeft,dy=ty-stage.scrollTop;
+  if(Math.abs(dx)>.5)stage.scrollLeft+=dx*.11;if(Math.abs(dy)>.5)stage.scrollTop+=dy*.11;
+ }
+ requestAnimationFrame(camLoop);
+}
+['wheel','touchstart','pointerdown'].forEach(e=>stage.addEventListener(e,()=>{cam.manual=performance.now()+3500;},{passive:true}));
+function setZoom(z){zoom=z;svg.setAttribute('width',W*z);svg.setAttribute('height',H*z);svg.setAttribute('viewBox','0 0 '+W+' '+H);}
+
+/* ---------- animation ---------- */
+function clearTransient(){['gEdge','gPacket','gFlag'].forEach(id=>$('#'+id).innerHTML='');document.querySelectorAll('.store').forEach(s=>s.classList.remove('flash'));}
+function renderTrail(i){
+ const g=$('#gTrail');g.innerHTML='';
+ for(let k=0;k<i;k++)for(const lg of steps[k].legs){
+  const p=el('path',{d:dOf(pts(lg)),fill:'none',stroke:'#C3C8D0','stroke-width':1.6,'stroke-dasharray':lg.dashed?'5 4':'none','marker-end':'url(#m-grey)'},g);
+  if(lg.rt)p.setAttribute('marker-start','url(#m-grey)');
+ }
+}
+function stepNodes(st){const a=new Set(st.active);st.legs.forEach(l=>{a.add(l.a);a.add(l.b);});return a;}
+function setNodes(){
+ const act=stepNodes(steps[idx]);
+ for(const id in N){const g=$('#n-'+id);g.classList.toggle('dim',!used.has(id));g.classList.toggle('on',act.has(id));}
+ const regs=new Set([...act].map(id=>N[id].reg));
+ document.querySelectorAll('.rc').forEach(c=>c.classList.toggle('on',regs.has(c.dataset.r)));
+ GROUPS.forEach(G=>{const on=G.kids.some(k=>act.has(k));document.getElementById('grp-'+G.id).classList.toggle('on',on);const c=document.querySelector('.apic[data-g="'+G.id+'"]');if(c)c.classList.toggle('on',on);});
+}
+function animLeg(lg,owner,my,reverse,label){
+ return new Promise(res=>{
+  const K=colorOf(owner);let P=pts(lg);if(reverse)P=P.slice().reverse();
+  const g=$('#gEdge');let path=reverse?g.lastChild:null;
+  if(!path){
+   path=el('path',{d:dOf(P),fill:'none',stroke:K.s,'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round','marker-end':'url(#'+K.m+')'},g);
+   if(lg.rt)path.setAttribute('marker-start','url(#'+K.m+')');
+   if(lg.dashed)path.setAttribute('stroke-dasharray','6 4');
+  }
+  const probe=el('path',{d:dOf(P)});const len=probe.getTotalLength();
+  const pk=$('#gPacket');pk.innerHTML='';
+  const dot=el('circle',{r:8,fill:K.s,stroke:'#fff','stroke-width':2},pk);
+  const tg=el('g',{},pk);const bg=el('rect',{rx:8,fill:'#fff',stroke:K.s,'stroke-width':1},tg);
+  const tx=el('text',{'font-size':11.5,'font-weight':600,fill:K.t,'text-anchor':'middle'},tg);tx.textContent=label;
+  const w=label.length*6.1+16;bg.setAttribute('width',w);bg.setAttribute('height',20);bg.setAttribute('x',-w/2);bg.setAttribute('y',-10);tx.setAttribute('y',4.5);
+  const dur=Math.min(5200,Math.max(1000,len*1.9))/speed;let t0=performance.now(),pausedAt=null;
+  const dash=(!lg.dashed&&!reverse);
+  if(dash){path.style.strokeDasharray=len;path.style.strokeDashoffset=len;}
+  function f(now){
+   if(my!==token){res(false);return;}
+   if(frozen){if(pausedAt===null)pausedAt=now;requestAnimationFrame(f);return;}
+   if(pausedAt!==null){t0+=now-pausedAt;pausedAt=null;}
+   const t=Math.min(1,(now-t0)/dur),e=ease(t),p=probe.getPointAtLength(len*e);
+   dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);
+   let ly=p.y-20;if(ly<26)ly=p.y+22;
+   const lx=Math.min(W-w/2-4,Math.max(w/2+4,p.x));
+   tg.setAttribute('transform','translate('+lx+','+ly+')');
+   if(dash)path.style.strokeDashoffset=len*(1-e);
+   look(p.x,p.y);
+   if(t<1)requestAnimationFrame(f);else{if(dash){path.style.strokeDasharray=lg.dashed?'6 4':'none';path.style.strokeDashoffset=0;}pk.innerHTML='';res(true);}
+  }
+  requestAnimationFrame(f);
+ });
+}
+async function wait(ms,my){let t=0;while(t<ms){if(my!==token)return false;if(frozen){await sleep(100);continue;}await sleep(60);t+=60;}return my===token;}
+
+async function runStep(i){
+ const my=++token;idx=i;busy=true;clearTransient();renderTrail(i);setNodes();renderPanel();renderStrip();syncHud();syncPlay();
+ const st=steps[i];popReady=false;renderPop();
+ const first=st.legs[0]?pts(st.legs[0])[0]:(st.active[0]?{x:N[st.active[0]].cx,y:N[st.active[0]].cy}:{x:W/2,y:H/2});
+ look(first.x,first.y);
+ await wait(700/speed,my);if(my!==token)return;
+ for(const lg of st.legs){
+  let ok=await animLeg(lg,st.owner,my,false,lg.label);if(!ok)return;
+  if(lg.rt){ok=await animLeg(lg,st.owner,my,true,typeof lg.rt==='string'?lg.rt:lg.label);if(!ok)return;}
+ }
+ if(my!==token)return;
+ if(st.saves.length){
+  const ks=st.saves.map(s=>s[0]);const sx=ks.reduce((a,k)=>a+STORES[k].x+SW/2,0)/ks.length,sy=ks.reduce((a,k)=>a+STORES[k].y+SH/2,0)/ks.length;
+  look(sx,sy);await wait(900/speed,my);if(my!==token)return;
+  st.saves.forEach(([k])=>document.getElementById('s-'+k).classList.add('flash'));
+  flags(st.saves);
+ }
+ if(!st.legs.length&&!st.saves.length)await wait(1200/speed,my);
+ await settle(my);if(my!==token)return;
+ popReady=true;renderPop();
+ if(!await wait(holdMs(st,performance.now()),my))return;
+ if(playing&&pop.on&&pop.read==='manual')playing=false;
+ busy=false;
+ if(i<steps.length-1){if(playing)runStep(i+1);else syncPlay();}else{playing=false;syncPlay();}
+}
+function flags(sv){
+ const g=$('#gFlag');g.innerHTML='';
+ sv.forEach(([k,txt],n)=>{
+  const s=STORES[k],w=Math.min(420,txt.length*6.3+24),x=Math.max(252,Math.min(678-w,s.x+SW/2-w/2));
+  const y=1052+n*24;
+  el('rect',{x,y,width:w,height:21,rx:10.5,fill:'#EAF3DE',stroke:'#3B6D11'},g);
+  const t=el('text',{x:x+w/2,y:y+14.5,'text-anchor':'middle','font-size':11.5,'font-weight':600,fill:'#27500A'},g);t.textContent='saved: '+txt;
+ });
+}
+
+/* ---------- description popup ---------- */
+const POPDEF={on:true,pos:'auto',detail:'desc',size:'m',read:'auto',line:true};
+let pop={...POPDEF};
+try{pop={...POPDEF,...JSON.parse(localStorage.getItem('flowPopup')||'{}')};}catch(e){}
+pop.on=true;
+let popReady=false,popScroll=[0,0];
+const POPOPT={
+ pos:['Position',[['auto','Auto: beside the action'],['above','Above the flow line'],['tr','Fixed: top right'],['bottom','Fixed: bottom']]],
+ detail:['Show',[['brief','Short summary'],['desc','Description'],['full','Description, data and saved']]],
+ size:['Text',[['s','Small'],['m','Medium'],['l','Large']]],
+ read:['Reading time',[['std','Standard'],['auto','Fit to text length'],['manual','Wait for me']]]
+};
+function renderPopCfg(){
+ ['#popCfg','#fsPopCfg'].forEach(q=>{
+  const c=$(q);
+  let h='<label><input type="checkbox" data-k="on"'+(pop.on?' checked':'')+'> Popup</label>';
+  for(const k in POPOPT)h+='<label>'+POPOPT[k][0]+' <select data-k="'+k+'">'+POPOPT[k][1].map(o=>'<option value="'+o[0]+'"'+(pop[k]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';
+  h+='<label><input type="checkbox" data-k="line"'+(pop.line?' checked':'')+'> Pointer line</label>';
+  c.innerHTML=h;
+  c.querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{setPop(e.dataset.k,e.type==='checkbox'?e.checked:e.value);e.blur();});
+ });
+}
+function setPop(k,v){pop[k]=v;try{localStorage.setItem('flowPopup',JSON.stringify(pop));}catch(e){}renderPopCfg();renderPop();}
+function popText(st){
+ let t=st.desc;
+ if(pop.detail==='brief'){const m=st.desc.match(/^.*?[.?!](\s|$)/);t=m?m[0].trim():st.desc;}
+ return t;
+}
+function renderPop(){
+ const box=$('#pop');$('#fsWrap').classList.toggle('popping',pop.on);
+ if(!pop.on||!popReady||!steps[idx]){box.style.display='none';$('#leader').style.display='none';return;}
+ const st=steps[idx],o=OW[st.owner],K=KIND[o[1]];
+ let b='<p>'+popText(st)+'</p>';
+ if(pop.detail==='full'){
+  if(st.legs.length)b+='<div class="sec">What flows</div><ul>'+st.legs.map(l=>'<li>'+nm(l.a)+(l.rt?' &harr; ':' &rarr; ')+nm(l.b)+': '+l.label+'</li>').join('')+'</ul>';
+  if(st.flows.length)b+='<div class="sec">Details</div><ul>'+st.flows.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  if(st.saves.length)b+='<div class="sec">Saved</div><ul>'+st.saves.map(([k,t])=>'<li>'+STORES[k].t+': '+t+'</li>').join('')+'</ul>';
+ }
+ box.innerHTML='<div class="ph-row"><span class="pill" style="background:'+K.s+'">'+o[0]+'</span><span class="n">Step '+(idx+1)+' of '+steps.length+' &middot; '+st.ph+'</span><button class="x" title="Hide popup (P)">&times;</button></div><h4>'+st.title+'</h4><div class="body">'+b+'</div><div class="foot2"><button data-a="prev">&#9664; Back</button><button data-a="toggle" class="main" id="popPlay">'+playLabel()+'</button><button data-a="next">Next &#9654;</button></div>';
+ box.style.borderTopColor=K.s;box.style.display='flex';
+ box.style.fontSize={s:'12.5px',m:'14px',l:'17px'}[pop.size];
+ box.querySelector('.x').onclick=()=>setPop('on',false);
+ box.querySelector('[data-a=prev]').onclick=()=>prevStep();
+ box.querySelector('[data-a=next]').onclick=()=>nextStep();
+ box.querySelector('[data-a=toggle]').onclick=()=>toggle();
+ placePop(true);
+}
+const ovl=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+function placePop(fresh){
+ if(!pop.on||!popReady||!steps[idx])return;
+ popScroll=[stage.scrollLeft,stage.scrollTop];
+ const box=$('#pop'),vw=stage.clientWidth,vh=stage.clientHeight,st=steps[idx],narrow=vw<640;
+ const wMax={s:340,m:400,l:500}[pop.size];
+ const w=narrow?vw-16:Math.min(wMax,Math.round(vw*.46));
+ box.style.width=w+'px';box.style.maxHeight=Math.round(vh*(narrow?.46:.72))+'px';
+ const h=box.offsetHeight;
+ const scr=(x,y)=>({x:x*zoom-stage.scrollLeft,y:y*zoom-stage.scrollTop});
+ const rectOf=(x,y,rw,rh)=>{const q=scr(x,y);return {x:q.x,y:q.y,w:rw*zoom,h:rh*zoom};};
+ const act=[...stepNodes(st)];
+ const dot=document.querySelector('#gPacket circle');
+ let a;
+ if(dot&&dot.hasAttribute('cx'))a=scr(+dot.getAttribute('cx'),+dot.getAttribute('cy'));
+ else if(document.querySelector('.store.flash')&&st.saves.length){const k=st.saves[0][0];a=scr(STORES[k].x+SW/2,STORES[k].y);}
+ else if(st.legs.length){const P=pts(st.legs[st.legs.length-1]),e=P[P.length-1];a=scr(e.x,e.y);}
+ else{const n=N[act[act.length-1]];a=n?scr(n.cx,n.cy):{x:vw/2,y:vh/2};}
+ a={x:Math.min(vw,Math.max(0,a.x)),y:Math.min(vh,Math.max(0,a.y))};
+ const obs=[];
+ for(const id in N){const n=N[id];obs.push([rectOf(n.x,n.y,n.w,n.h),act.includes(id)?5:(used.has(id)?.25:.05)]);}
+ st.saves.forEach(([k])=>obs.push([rectOf(STORES[k].x,STORES[k].y,SW,SH),5]));
+ st.legs.forEach(l=>{const P=pts(l);for(let j=0;j<P.length-1;j++){const x=Math.min(P[j].x,P[j+1].x),y=Math.min(P[j].y,P[j+1].y);obs.push([rectOf(x-12,y-12,Math.abs(P[j+1].x-P[j].x)+24,Math.abs(P[j+1].y-P[j].y)+24),1.2]);}});
+ if(dot)obs.push([{x:a.x-90,y:a.y-38,w:180,h:56},8]);
+ obs.push([{x:vw-250,y:0,w:250,h:42},3]);
+ const clamp=c=>({x:Math.min(Math.max(8,c.x),Math.max(8,vw-w-8)),y:Math.min(Math.max(8,c.y),Math.max(8,vh-h-8))});
+ const score=c=>{const r={x:c.x,y:c.y,w,h};let v=0;for(const [o,k] of obs)v+=ovl(r,o)*k;return v+Math.hypot(c.x+w/2-a.x,c.y+h/2-a.y)*28;};
+ let c;
+ if(narrow)c=clamp({x:8,y:a.y>vh/2?8:vh-h-8});
+ else if(pop.pos==='tr')c=clamp({x:vw-w-12,y:48});
+ else if(pop.pos==='bottom')c=clamp({x:(vw-w)/2,y:vh-h-12});
+ else{
+  const cand=[];
+  if(pop.pos==='above'){
+   [0,-.35,.35].forEach(dx=>[46,90,150].forEach(g=>cand.push({x:a.x-w/2+dx*w,y:a.y-h-g})));
+   if(a.y-h-46<8)[46,100].forEach(g=>cand.push({x:a.x-w/2,y:a.y+g}));
+  }else{
+   [50,130,230].forEach(g=>{cand.push({x:a.x-w/2,y:a.y-h-g},{x:a.x-w/2,y:a.y+g},{x:a.x+g,y:a.y-h/2},{x:a.x-w-g,y:a.y-h/2},{x:a.x+g,y:a.y-h-g},{x:a.x-w-g,y:a.y-h-g},{x:a.x+g,y:a.y+g},{x:a.x-w-g,y:a.y+g});});
+   cand.push({x:8,y:48},{x:vw-w-8,y:48},{x:8,y:vh-h-8},{x:vw-w-8,y:vh-h-8});
+  }
+  let best=null,bs=Infinity;for(const q of cand.map(clamp)){const v=score(q);if(v<bs){bs=v;best=q;}}
+  const cur={x:parseFloat(box.style.left)||0,y:parseFloat(box.style.top)||0};
+  const cc=clamp(cur),cs=score(cc);
+  c=(!fresh&&cs<bs*1.45+9000)?cc:best;
+ }
+ box.style.left=c.x+'px';box.style.top=c.y+'px';
+ const ld=$('#leader');
+ const ex=Math.min(Math.max(a.x,c.x),c.x+w),ey=Math.min(Math.max(a.y,c.y),c.y+h);
+ if(pop.line&&!narrow&&Math.hypot(ex-a.x,ey-a.y)>24){
+  const K=KIND[OW[st.owner][1]],ln=ld.querySelector('line'),ci=ld.querySelector('circle');
+  ln.setAttribute('x1',ex);ln.setAttribute('y1',ey);ln.setAttribute('x2',a.x);ln.setAttribute('y2',a.y);ln.setAttribute('stroke',K.s);
+  ci.setAttribute('cx',a.x);ci.setAttribute('cy',a.y);ci.setAttribute('fill',K.s);ld.style.display='block';
+ }else ld.style.display='none';
+}
+stage.addEventListener('scroll',()=>{if(Math.abs(stage.scrollLeft-popScroll[0])+Math.abs(stage.scrollTop-popScroll[1])>12)$('#leader').style.display='none';},{passive:true});
+async function settle(my){
+ for(let t=0;t<25;t++){
+  if(my!==token)return;
+  if(!$('#follow').checked||overview)break;
+  const r=svg.getBoundingClientRect(),tx=Math.min(Math.max(0,r.width-stage.clientWidth),Math.max(0,cam.tx)),ty=Math.min(Math.max(0,r.height-stage.clientHeight),Math.max(0,cam.ty));
+  if(Math.abs(tx-stage.scrollLeft)<3&&Math.abs(ty-stage.scrollTop)<3)break;
+  await sleep(60);
+ }
+ await sleep(120);
+}
+window.addEventListener('resize',()=>placePop(true));
+function holdMs(st,started){
+ const base=(st.saves.length?2000:1300)/speed;
+ if(!pop.on||pop.read!=='auto')return base;
+ const words=(popText(st)+' '+(pop.detail==='full'?st.flows.join(' '):'')).split(/\s+/).length;
+ return Math.max(base,words*270-(performance.now()-started));
+}
+
+/* ---------- panel ---------- */
+const nm=id=>N[id].t.join(' ');
+function renderPanel(){
+ const st=steps[idx],o=OW[st.owner],K=KIND[o[1]],comps=stepNodes(st);
+ $('#cWhat').innerHTML='<h3>What happens</h3><span class="pill" style="background:'+K.s+'">'+o[0]+'</span><span class="ph2">'+st.ph+'</span> <span style="color:var(--muted);font-size:12.5px;margin-left:6px">Step '+(idx+1)+' of '+steps.length+'</span><h2>'+st.title+'</h2><div>'+st.desc+'</div>'+
+  (comps.size?'<ul class="comp">'+[...comps].map(id=>'<li><b>'+nm(id)+'</b> <span style="color:var(--muted)">('+REGNAME[N[id].reg]+')</span><br>'+N[id].role+'</li>').join('')+'</ul>':'');
+ let f='<h3>What flows between components</h3>';
+ if(st.legs.length)f+=st.legs.map(l=>'<div class="leg"><div class="path">'+nm(l.a)+(l.rt?' &harr; ':' &rarr; ')+nm(l.b)+'</div><span class="chip">'+l.label+'</span>'+(typeof l.rt==='string'?'<span class="chip">back: '+l.rt+'</span>':'')+'</div>').join('');
+ else f+='<div class="leg none">Nothing leaves the component in this step.</div>';
+ if(st.flows.length)f+='<ul class="fields">'+st.flows.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+ $('#cFlow').innerHTML=f;
+ const SC={case:'#185FA5',evid:'#534AB7',rules:'#993C1D',audit:'#5B6472'};
+ let s='<h3>What is saved</h3>';
+ if(st.saves.length)s+=st.saves.map(([k,t])=>'<div class="sv"><i style="background:'+SC[k]+'"></i><div><b>'+STORES[k].t+'</b><br>'+t+'</div></div>').join('');
+ else s+='<div class="none">Nothing is stored in this step. Data is only in transit or being processed.</div>';
+ s+='<div style="margin-top:10px;font-size:12px;color:var(--muted)">Always true: every action is written to the audit log, and every case keeps four states apart: Observed Evidence, AI Inference, Recommendation, Confirmed Root Cause (empty until a person sets it).</div>';
+ $('#cSave').innerHTML=s;
+ $('#fsTitle').textContent=(idx+1)+'. '+st.title+'  ';$('#fsDesc').textContent=st.desc;
+ ['#goStep','#fsStep'].forEach(q=>{$(q).value=idx;});
+}
+function renderStrip(){
+ const s=$('#strip');s.innerHTML='';let last='';
+ steps.forEach((st,i)=>{
+  if(st.ph!==last){const p=document.createElement('span');p.className='ph';p.textContent=st.ph;p.title='Jump to the first step of this phase';p.onclick=()=>goTo(i);s.appendChild(p);last=st.ph;}
+  const K=KIND[OW[st.owner][1]],b=document.createElement('button');b.className='dot'+(i<idx?' done':'')+(i===idx?' cur':'');
+  b.style.borderColor=K.s;if(i<idx)b.style.background=K.s;b.textContent=i+1;b.title=(i+1)+'. '+st.title;
+  b.onclick=()=>goTo(i);s.appendChild(b);
+ });
+}
+function syncHud(){$('#hudStep').textContent='Step '+(idx+1)+'/'+steps.length;$('#hudPhase').textContent=steps[idx].ph;}
+function playLabel(){if(playing)return 'Pause';if(frozen)return 'Continue';if(busy)return 'Pause';return idx>=steps.length-1?'Replay':'Play';}
+function syncPlay(){const t=playLabel();$('#bPlay').textContent=t;$('#fsPlay').textContent=t;const q=$('#popPlay');if(q)q.textContent=t;}
+function goTo(i){if(i<0||i>=steps.length)return;frozen=false;runStep(i);syncPlay();}
+function toggle(){
+ if(playing){playing=false;frozen=true;}
+ else if(frozen){frozen=false;playing=true;}
+ else if(busy){frozen=true;}
+ else{playing=true;if(idx>=steps.length-1)runStep(0);else runStep(idx+1);}
+ syncPlay();
+}
+function populateSteps(){
+ let h='',last='';
+ steps.forEach((st,i)=>{if(st.ph!==last){if(last)h+='</optgroup>';h+='<optgroup label="'+st.ph+'">';last=st.ph;}h+='<option value="'+i+'">'+(i+1)+'. '+st.title.replace(/</g,'&lt;')+'</option>';});
+ h+='</optgroup>';['#goStep','#fsStep'].forEach(q=>{$(q).innerHTML=h;$(q).value=idx;});
+}
+function computeLayers(){layerFirst={};steps.forEach((st,i)=>{const regs=new Set([...stepNodes(st)].map(id=>N[id].reg));regs.forEach(r=>{if(layerFirst[r]===undefined)layerFirst[r]=i;});});}
+const APIS=[
+ {g:'gI',name:'SAP System Information API',built:'Custom ABAP + REST/OData',gives:'System ID, client, release and support package, installed components and add-ons (proposed field list).',used:'Once per case, before the first evidence read, to confirm the right system, client and release. Release matters because S/4HANA and ECC behave differently. Can be kept per system. Not used when evidence is uploaded (mode A).'},
+ {g:'gE',name:'SAP Error and Log API',built:'Custom ABAP',gives:'Application log (SLG1), runtime dumps (ST22), gateway error logs (IWFND, IWBEP), system log (SM21), job status and log (SM37), interface errors (AIF).',used:'The first evidence read for most incidents, picked from the source the matching rule names. About 123 of the 225 catalogue scenarios (75 + 24 + 17 + 7) use one of these sources.'},
+ {g:'gA',name:'SAP Authorization Analyzer API',built:'Custom ABAP',gives:'The last failed authorization check (SU53) and role data for a named user.',used:'First read for authorization incidents (15 scenarios, for example AUTH_003). Optionally a second read of the role data to see which role lacks the value. SU53 holds only the last failure, so read it soon after, or ask the user to reproduce.'},
+ {g:'gC',name:'SAP Configuration Analyzer API',built:'Custom ABAP',gives:'Configuration settings and master data, read-only, by named reads only.',used:'Optional second read to verify the setting a rule points at (for example the posting period state for FI_002), and for configuration and master-data scenarios (14). High sensitivity: read only what the scenario needs. Which reads are released OData and which need the collector is to verify (test V-06).'}
+];
+function renderApis(){
+ $('#apigrid').innerHTML=APIS.map(a=>'<div class="apic" data-g="'+a.g+'"><h4>'+a.name+'</h4><span class="built">'+a.built+'</span><dl><dt>What it gives</dt><dd>'+a.gives+'</dd><dt>When it is used</dt><dd>'+a.used+'</dd></dl></div>').join('');
+ $('#apinote').textContent='Not covered by these four: code-check results (14 scenarios) arrive by upload (mode A); cloud-side logs (11) come through Cloud ALM (mode C); requests and change text (48) need no SAP read. In mode D the platform calls the APIs through the SAP read-only entry. In mode B the collector reads the same sources inside SAP and pushes them out.';
+}
+function fsOn(){return $('#fsWrap').classList.contains('fs-on');}
+function setFs(on,native=true){
+ const w=$('#fsWrap');w.classList.toggle('fs-on',on);document.body.style.overflow=on?'hidden':'';
+ $('#bFs').textContent=on?'Exit full screen':'Full screen';
+ if(on){if(native&&w.requestFullscreen)w.requestFullscreen().catch(()=>{});}
+ else if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}
+ cam.manual=0;setTimeout(()=>{const n=[...stepNodes(steps[idx])][0];if(n&&!overview)look(N[n].cx,N[n].cy);},120);
+ setTimeout(()=>placePop(true),1000);
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn())setFs(false);});
+function renderFacts(){const ex=EX[exk];$('#facts').innerHTML=SCEN[sc].facts(ex).map(([a,b])=>'<div class="fact"><b>'+a+'</b>'+b+'</div>').join('');}
+
+function load(){
+ const ex=EX[exk];steps=SCEN[sc].steps(ex,mode);used=new Set(['customer','intake','core','gov','orch','gateway','router','matcher','llm','fusion','taxonomy','consultant','review']);
+ steps.forEach(st=>{st.active.forEach(i=>used.add(i));st.legs.forEach(l=>{used.add(l.a);used.add(l.b);});});
+ renderFacts();idx=0;playing=true;frozen=false;computeLayers();populateSteps();renderRoute();syncPlay();runStep(0);
+}
+function renderSegs(){
+ renderFsSelects();
+ const t=$('#techSeg');t.querySelectorAll('button').forEach(b=>b.remove());
+ for(const k in TECH){const b=document.createElement('button');b.textContent=TECH[k].label;b.className=k===tech?'on':'';b.onclick=()=>{tech=k;sc=TECH[k].scen[0];renderSegs();load();};t.appendChild(b);}
+ const y=$('#typeSeg');y.querySelectorAll('button').forEach(b=>b.remove());
+ TECH[tech].scen.forEach(k=>{const b=document.createElement('button');b.textContent=SCEN[k].label;b.className=k===sc?'on':'';b.onclick=()=>{sc=k;renderSegs();load();};y.appendChild(b);});
+ const e=$('#exSeg');e.querySelectorAll('button').forEach(b=>b.remove());e.style.display=SCEN[sc].ex?'flex':'none';
+ for(const k in EX){const b=document.createElement('button');b.textContent=EX[k].label;b.className=k===exk?'on':'';b.onclick=()=>{exk=k;renderSegs();load();};e.appendChild(b);}
+ const m=$('#modeSeg');m.querySelectorAll('button').forEach(b=>b.remove());m.style.display=SCEN[sc].mode?'flex':'none';
+ for(const k in MODES){const b=document.createElement('button');b.textContent=MODES[k];b.className=k===mode?'on':'';b.onclick=()=>{mode=k;renderSegs();load();};m.appendChild(b);}
+}
+function renderFsSelects(){
+ const opt=(v,l,on)=>'<option value="'+v+'"'+(on?' selected':'')+'>'+l+'</option>';
+ $('#fsScen').innerHTML=Object.keys(TECH).map(t=>'<optgroup label="'+TECH[t].label+'">'+TECH[t].scen.map(k=>opt(t+':'+k,SCEN[k].label,t===tech&&k===sc)).join('')+'</optgroup>').join('');
+ $('#fsEx').innerHTML=Object.keys(EX).map(k=>opt(k,EX[k].label,k===exk)).join('');$('#fsEx').style.display=SCEN[sc].ex?'':'none';
+ $('#fsMode').innerHTML=Object.keys(MODES).map(k=>opt(k,MODES[k],k===mode)).join('');$('#fsMode').style.display=SCEN[sc].mode?'':'none';
+}
+$('#fsScen').onchange=e=>{[tech,sc]=e.target.value.split(':');e.target.blur();renderSegs();load();};
+$('#fsEx').onchange=e=>{exk=e.target.value;e.target.blur();renderSegs();load();};
+$('#fsMode').onchange=e=>{mode=e.target.value;e.target.blur();renderSegs();load();};
+function renderRoute(){
+ ['#route','#fsRoute'].forEach(q=>{
+  const r=$(q);r.innerHTML='';const order=['P','U','K','A','Res','C','S'];
+  order.forEach((id,i)=>{
+   if(i&&q==='#route'){const a=document.createElement('span');a.className='ar';a.innerHTML='&rarr;';r.appendChild(a);}
+   const R_=REG.find(x=>x.id===id),K=KIND[R_.k],c=document.createElement('button');c.className='rc';c.dataset.r=id;c.textContent=REGNAME[id];c.style.borderColor=K.s;c.style.color=K.t;
+   if(layerFirst[id]===undefined){c.classList.add('off');c.title='Not used in this scenario';}
+   else{c.title='Jump to the first step in this layer (step '+(layerFirst[id]+1)+')';c.onclick=()=>goTo(layerFirst[id]);}
+   r.appendChild(c);
+  });
+ });
+ if(steps.length&&steps[idx])setNodes();
+}
+function toggleOver(){
+ overview=!overview;setTimeout(()=>placePop(true),900);
+ if(overview){setZoom(Math.max(.3,(stage.clientWidth-4)/W));stage.scrollTo(0,0);$('#bOver').textContent='Follow view';}
+ else{setZoom(1);$('#bOver').textContent='Overview';if(steps[idx]){const n=[...stepNodes(steps[idx])][0];if(n)look(N[n].cx,N[n].cy);}}
+}
+$('#bPlay').onclick=toggle;$('#fsPlay').onclick=toggle;
+const nextStep=()=>{if(idx<steps.length-1){playing=false;goTo(idx+1);}};
+const prevStep=()=>{if(idx>0){playing=false;goTo(idx-1);}};
+$('#bNext').onclick=nextStep;$('#fsNext').onclick=nextStep;
+$('#bPrev').onclick=prevStep;$('#fsPrev').onclick=prevStep;
+const restart=()=>{playing=true;frozen=false;runStep(0);syncPlay();};
+$('#bRestart').onclick=restart;$('#fsRestart').onclick=restart;
+$('#bOver').onclick=toggleOver;
+$('#bFs').onclick=()=>setFs(!fsOn());$('#fsExit').onclick=()=>setFs(false);
+$('#goStep').onchange=e=>{goTo(parseInt(e.target.value));e.target.blur();};
+$('#fsStep').onchange=e=>{goTo(parseInt(e.target.value));e.target.blur();};
+$('#speed').onchange=e=>{speed=parseFloat(e.target.value);$('#fsSpeed').value=e.target.value;e.target.blur();};
+$('#fsSpeed').onchange=e=>{speed=parseFloat(e.target.value);$('#speed').value=e.target.value;e.target.blur();};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b)b.blur();});
+document.addEventListener('keydown',e=>{
+ if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight'){e.preventDefault();nextStep();}
+ else if(e.key==='ArrowLeft'){e.preventDefault();prevStep();}
+ else if(e.key===' '){e.preventDefault();toggle();}
+ else if(e.key==='f'||e.key==='F'){setFs(!fsOn());}
+ else if(e.key==='p'||e.key==='P'){setPop('on',!pop.on);}
+ else if(e.key==='Escape'&&fsOn()&&!document.fullscreenElement){setFs(false);}
+});
+document.addEventListener('keyup',e=>{if(e.key===' '&&!['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))e.preventDefault();});
+
+setZoom(1);drawZones();Object.values(N).forEach(drawNode);drawStores();renderSegs();renderApis();renderPopCfg();camLoop();load();setFs(true,false);
+</script>
+</body>
+</html>
